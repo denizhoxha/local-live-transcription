@@ -8,8 +8,9 @@ import Foundation
 // rebuilt at any size, and the design lives in the repo instead of in whichever
 // machine happened to export it.
 //
-// The mark is the app's own layout — two columns of a conversation split down
-// the middle, the call on the left and you on the right.
+// The mark is an A: legible at 16 points, where the earlier waveform turned to
+// mush. Its crossbar carries the accent blue the app uses for your own side of
+// a transcript.
 
 let sizes = [16, 32, 64, 128, 256, 512, 1024]
 let outDir = URL(fileURLWithPath: "Acta.iconset")
@@ -38,31 +39,33 @@ func draw(size: Int) -> CGImage? {
   ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: rect.maxY),
                          end: CGPoint(x: 0, y: rect.minY), options: [])
 
-  // The divider: the one line that says this app separates two sides.
-  ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.18))
-  let dividerWidth = max(1, s * 0.012)
-  ctx.fill(CGRect(x: s / 2 - dividerWidth / 2, y: rect.minY + rect.height * 0.18,
-                  width: dividerWidth, height: rect.height * 0.64))
+  // An A, drawn as strokes rather than set as type: the weight stays under
+  // control at 16 points, and the crossbar can carry the app's accent — the same
+  // blue that marks your own side of a transcript.
+  let apex = CGPoint(x: rect.midX, y: rect.maxY - rect.height * 0.20)
+  let footY = rect.minY + rect.height * 0.22
+  let spread = rect.width * 0.21
+  let stroke = rect.width * 0.115
 
-  // Waveform bars: muted on the call's side, blue on yours.
-  let heights: [CGFloat] = [0.26, 0.46, 0.34, 0.62, 0.42, 0.72, 0.38, 0.54]
-  let barWidth = rect.width * 0.052
-  let gap = rect.width * 0.038
-  let total = CGFloat(heights.count) * barWidth + CGFloat(heights.count - 1) * gap
-  var x = rect.midX - total / 2
+  ctx.setLineWidth(stroke)
+  ctx.setLineCap(.round)
+  ctx.setLineJoin(.round)
 
-  for (i, h) in heights.enumerated() {
-    let isYours = i >= heights.count / 2
-    ctx.setFillColor(isYours
-      ? CGColor(red: 0.04, green: 0.52, blue: 1.0, alpha: 1)
-      : CGColor(red: 0.62, green: 0.63, blue: 0.67, alpha: 1))
-    let barHeight = rect.height * h
-    let bar = CGRect(x: x, y: rect.midY - barHeight / 2, width: barWidth, height: barHeight)
-    ctx.addPath(CGPath(roundedRect: bar, cornerWidth: barWidth / 2,
-                       cornerHeight: barWidth / 2, transform: nil))
-    ctx.fillPath()
-    x += barWidth + gap
-  }
+  ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.95))
+  ctx.move(to: CGPoint(x: apex.x - spread, y: footY))
+  ctx.addLine(to: apex)
+  ctx.addLine(to: CGPoint(x: apex.x + spread, y: footY))
+  ctx.strokePath()
+
+  // The crossbar sits low, where the legs are far enough apart to read as an A
+  // even once the icon is 16 points wide.
+  let barY = footY + (apex.y - footY) * 0.30
+  let halfBar = spread * (1 - 0.30) * 0.86
+  ctx.setStrokeColor(CGColor(red: 0.04, green: 0.52, blue: 1.0, alpha: 1))
+  ctx.move(to: CGPoint(x: apex.x - halfBar, y: barY))
+  ctx.addLine(to: CGPoint(x: apex.x + halfBar, y: barY))
+  ctx.strokePath()
+
   ctx.restoreGState()
   return ctx.makeImage()
 }
