@@ -1,12 +1,40 @@
-# build artefacts
-Acta.app/
-*.o
-*.swiftmodule
+# macOS
 .DS_Store
 
-# meetings live in ~/Documents/Acta, never in the repo
-meetings/
+# Xcode
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM
+*.dSYM.zip
 
-# generated from Tools/MakeIcon.swift
-Acta.icns
-Acta.iconset/
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Local signing settings (team ID); see Local.xcconfig.example
+Local.xcconfig
+
+# Signing material and credentials
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.pem
+*.key
+.env
+
+# Transcripts and audio never belong in the repo
+Transcripts/
+transcripts/
+*.wav
+*.m4a
+*.caf
+*.mp3
+*.aiff

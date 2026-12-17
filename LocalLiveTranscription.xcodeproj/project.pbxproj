@@ -1,0 +1,357 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1FC1424844BFEC497D1C0538 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFE034F23349DB09F54E5850 /* Model.swift */; };
+		243688D4C68358AF20836A56 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CF295CD980632E1C391B250 /* Audio.swift */; };
+		356C6CB9BF62170639F5F0C3 /* EchoGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C06678F518C08F39838FAA /* EchoGate.swift */; };
+		45CC0299650680A7499DEA52 /* MicMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBA38AD9BBA907883AED63E /* MicMonitor.swift */; };
+		7F0C2D947A444B939A3C2E17 /* Echo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047C89449FA389D5969A712F /* Echo.swift */; };
+		86C8B9DCE1EC8143556BF307 /* LocalLiveTranscriptionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1AB0DFD2C7CC548AB2E7216 /* LocalLiveTranscriptionApp.swift */; };
+		B53B19C6752813FCA4FC6F9F /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82713791E804556C05BFF41F /* AppSettings.swift */; };
+		B62893D833439215646E54F4 /* TranscriptWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F2A158C835C401484516EF /* TranscriptWriter.swift */; };
+		BAE84278001BD0D2597D5DF3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52D20988B69DED201DFADD15 /* SettingsView.swift */; };
+		D0958A7055187188283DBC95 /* TranscriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB6FE37FF5E49C3AA17B63E /* TranscriptView.swift */; };
+		D1DD46A36DD43E6A19946D47 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = C81BBB5E58295BD9BD4C145B /* Transcriber.swift */; };
+		DCE90F547A80A1F3A9F88D08 /* SystemTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E63ED0EEA398E33D11190335 /* SystemTap.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		047C89449FA389D5969A712F /* Echo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Echo.swift; sourceTree = "<group>"; };
+		0BB6FE37FF5E49C3AA17B63E /* TranscriptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptView.swift; sourceTree = "<group>"; };
+		51F2A158C835C401484516EF /* TranscriptWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptWriter.swift; sourceTree = "<group>"; };
+		52D20988B69DED201DFADD15 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		82713791E804556C05BFF41F /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		84C06678F518C08F39838FAA /* EchoGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EchoGate.swift; sourceTree = "<group>"; };
+		8FBA38AD9BBA907883AED63E /* MicMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicMonitor.swift; sourceTree = "<group>"; };
+		947077B6EC72CAC4C39BE34B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9CF295CD980632E1C391B250 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
+		AFE034F23349DB09F54E5850 /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
+		B1AB0DFD2C7CC548AB2E7216 /* LocalLiveTranscriptionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLiveTranscriptionApp.swift; sourceTree = "<group>"; };
+		C81BBB5E58295BD9BD4C145B /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
+		E55F8155DBA03EA131204CD4 /* LocalLiveTranscription.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LocalLiveTranscription.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E63ED0EEA398E33D11190335 /* SystemTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemTap.swift; sourceTree = "<group>"; };
+		"TEMP_0467C859-B1D1-48BB-A707-4908C04A3671" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		93D513919D63277D4B0E070B /* LocalLiveTranscription */ = {
+			isa = PBXGroup;
+			children = (
+				82713791E804556C05BFF41F /* AppSettings.swift */,
+				9CF295CD980632E1C391B250 /* Audio.swift */,
+				047C89449FA389D5969A712F /* Echo.swift */,
+				84C06678F518C08F39838FAA /* EchoGate.swift */,
+				947077B6EC72CAC4C39BE34B /* Info.plist */,
+				B1AB0DFD2C7CC548AB2E7216 /* LocalLiveTranscriptionApp.swift */,
+				8FBA38AD9BBA907883AED63E /* MicMonitor.swift */,
+				AFE034F23349DB09F54E5850 /* Model.swift */,
+				52D20988B69DED201DFADD15 /* SettingsView.swift */,
+				E63ED0EEA398E33D11190335 /* SystemTap.swift */,
+				C81BBB5E58295BD9BD4C145B /* Transcriber.swift */,
+				0BB6FE37FF5E49C3AA17B63E /* TranscriptView.swift */,
+				51F2A158C835C401484516EF /* TranscriptWriter.swift */,
+			);
+			path = LocalLiveTranscription;
+			sourceTree = "<group>";
+		};
+		946447B34042FAD30FEE9203 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E55F8155DBA03EA131204CD4 /* LocalLiveTranscription.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A8A5688009E641D02A301FEA = {
+			isa = PBXGroup;
+			children = (
+				93D513919D63277D4B0E070B /* LocalLiveTranscription */,
+				946447B34042FAD30FEE9203 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		"TEMP_752F3DAE-AC94-4058-A39F-24BF8E135204" /* live-transcript */ = {
+			isa = PBXGroup;
+			children = (
+				"TEMP_0467C859-B1D1-48BB-A707-4908C04A3671" /* Config.xcconfig */,
+			);
+			path = "live-transcript";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		54469E01F8AB0E019D7A56C0 /* LocalLiveTranscription */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7857098C693D4EBA145F1A2 /* Build configuration list for PBXNativeTarget "LocalLiveTranscription" */;
+			buildPhases = (
+				813542A2F60149FBDCB422C9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LocalLiveTranscription;
+			packageProductDependencies = (
+			);
+			productName = LocalLiveTranscription;
+			productReference = E55F8155DBA03EA131204CD4 /* LocalLiveTranscription.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		364E6EC890E77F269903AF5E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					54469E01F8AB0E019D7A56C0 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 34DF615729D0275BE82FF594 /* Build configuration list for PBXProject "LocalLiveTranscription" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = A8A5688009E641D02A301FEA;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 946447B34042FAD30FEE9203 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				54469E01F8AB0E019D7A56C0 /* LocalLiveTranscription */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		813542A2F60149FBDCB422C9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B53B19C6752813FCA4FC6F9F /* AppSettings.swift in Sources */,
+				243688D4C68358AF20836A56 /* Audio.swift in Sources */,
+				7F0C2D947A444B939A3C2E17 /* Echo.swift in Sources */,
+				356C6CB9BF62170639F5F0C3 /* EchoGate.swift in Sources */,
+				86C8B9DCE1EC8143556BF307 /* LocalLiveTranscriptionApp.swift in Sources */,
+				45CC0299650680A7499DEA52 /* MicMonitor.swift in Sources */,
+				1FC1424844BFEC497D1C0538 /* Model.swift in Sources */,
+				BAE84278001BD0D2597D5DF3 /* SettingsView.swift in Sources */,
+				DCE90F547A80A1F3A9F88D08 /* SystemTap.swift in Sources */,
+				D1DD46A36DD43E6A19946D47 /* Transcriber.swift in Sources */,
+				D0958A7055187188283DBC95 /* TranscriptView.swift in Sources */,
+				B62893D833439215646E54F4 /* TranscriptWriter.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		37BFF083A7A7D79C8627C9D1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = LocalLiveTranscription/LocalLiveTranscription.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LocalLiveTranscription/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.denizhoxha.LocalLiveTranscription;
+				PRODUCT_MODULE_NAME = LocalLiveTranscription;
+				PRODUCT_NAME = "Local Live Transcription";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		522AB7D4E5EB9C89EE991920 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = LocalLiveTranscription/LocalLiveTranscription.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LocalLiveTranscription/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.denizhoxha.LocalLiveTranscription;
+				PRODUCT_MODULE_NAME = LocalLiveTranscription;
+				PRODUCT_NAME = "Local Live Transcription";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		9680360CCA2F5D1B45BF8C11 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_0467C859-B1D1-48BB-A707-4908C04A3671" /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		EAA577192CACDD9A41F9D344 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_0467C859-B1D1-48BB-A707-4908C04A3671" /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		34DF615729D0275BE82FF594 /* Build configuration list for PBXProject "LocalLiveTranscription" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9680360CCA2F5D1B45BF8C11 /* Debug */,
+				EAA577192CACDD9A41F9D344 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F7857098C693D4EBA145F1A2 /* Build configuration list for PBXNativeTarget "LocalLiveTranscription" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				522AB7D4E5EB9C89EE991920 /* Debug */,
+				37BFF083A7A7D79C8627C9D1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 364E6EC890E77F269903AF5E /* Project object */;
+}

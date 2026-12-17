@@ -1,0 +1,71 @@
+import AppKit
+import Foundation
+
+/// The two things the user chooses: the transcription language and the folder
+/// transcripts are written to.
+@MainActor
+final class AppSettings: ObservableObject {
+
+  static let defaultLocale = "en-US"
+
+  /// BCP 47 identifier of the language to transcribe.
+  @Published var locale: String {
+    didSet { UserDefaults.standard.set(locale, forKey: Keys.locale) }
+  }
+
+  /// The chosen output folder, or nil while the fallback is in use.
+  @Published private(set) var chosenFolder: URL?
+
+  private enum Keys {
+    static let locale = "locale"
+    static let folderBookmark = "outputFolderBookmark"
+  }
+
+  init() {
+    locale = UserDefaults.standard.string(forKey: Keys.locale) ?? AppSettings.defaultLocale
+    chosenFolder = AppSettings.resolveBookmark()
+  }
+
+  /// Used until a folder is chosen. Inside the sandbox this is the app's own
+  /// container, so it always exists and is always writable.
+  static var fallbackFolder: URL {
+    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("Transcripts", isDirectory: true)
+  }
+
+  var outputFolder: URL { chosenFolder ?? AppSettings.fallbackFolder }
+
+  func chooseFolder() {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.canCreateDirectories = true
+    panel.allowsMultipleSelection = false
+    panel.prompt = "Choose"
+    panel.message = "Choose the folder transcripts are saved to."
+    NSApp.activate(ignoringOtherApps: true)
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    // The sandbox forgets a folder picked in an open panel when the app quits.
+    // A security-scoped bookmark is what makes the choice last.
+    guard let data = try? url.bookmarkData(options: .withSecurityScope,
+                                           includingResourceValuesForKeys: nil, relativeTo: nil)
+    else { return }
+    UserDefaults.standard.set(data, forKey: Keys.folderBookmark)
+    chosenFolder = url
+  }
+
+  private static func resolveBookmark() -> URL? {
+    guard let data = UserDefaults.standard.data(forKey: Keys.folderBookmark) else { return nil }
+    var stale = false
+    guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
+                             relativeTo: nil, bookmarkDataIsStale: &stale) else { return nil }
+    if stale, url.startAccessingSecurityScopedResource() {
+      defer { url.stopAccessingSecurityScopedResource() }
+      if let fresh = try? url.bookmarkData(options: .withSecurityScope,
+                                           includingResourceValuesForKeys: nil, relativeTo: nil) {
+        UserDefaults.standard.set(fresh, forKey: Keys.folderBookmark)
+      }
+    }
+    return url
+  }
+}

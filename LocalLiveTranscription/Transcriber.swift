@@ -1,0 +1,395 @@
+import Speech
+import AVFoundation
+import CoreAudio
+import Foundation
+import Combine
+
+/// The engine: captures the microphone and system audio in parallel,
+/// transcribes both on device with Apple's SpeechAnalyzer, and appends to a
+/// Markdown file as it goes.
+///
+/// Audio only ever exists as in-memory buffers on their way to the analyzer.
+/// Nothing in this file, or anywhere else in the app, opens an audio file.
+///
+/// Derived from Acta's `Recorder.swift` (MIT, © 2026 Jose Guzman).
+@MainActor
+final class Transcriber: ObservableObject {
+
+  enum State { case idle, starting, active, stopping }
+
+  @Published private(set) var state: State = .idle
+  @Published private(set) var lines: [Line] = []
+  @Published private(set) var problem: String?
+  @Published private(set) var startedAt: Date?
+  @Published private(set) var lastFile: URL?
+
+  /// What is being said *right now* on each channel, not yet settled. This is
+  /// what makes the text flow instead of landing in blocks.
+  @Published private(set) var draftMe = ""
+  @Published private(set) var draftOthers = ""
+
+  var active: Bool { state == .active || state == .starting }
+
+  /// One source of audio and the analyzer listening to it.
+  private struct Channel {
+    let analyzer: SpeechAnalyzer
+    let input: AsyncStream<AnalyzerInput>.Continuation
+    let format: AVAudioFormat
+    let results: Task<Void, Never>
+  }
+
+  private var mic: Channel?
+  private var system: Channel?
+  private var engine: AVAudioEngine?
+  private var engineObserver: NSObjectProtocol?
+  private var outputListener: AudioObjectPropertyListenerBlock?
+  private var gating = true
+  private var writer: TranscriptWriter?
+  private var held: [UUID: Task<Void, Never>] = [:]
+  private let tap = SystemTap()
+  private let gate = EchoGate()
+  private let echo = EchoFilter()
+
+  /// How long a microphone phrase waits before it counts as real. The wait
+  /// lets the echo filter compare it against the call: speaker echo is
+  /// sometimes transcribed on the microphone *before* the original.
+  private let holdBack: UInt64 = 2_000_000_000
+
+  private static var outputAddress = AudioObjectPropertyAddress(
+    mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+    mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+
+  // MARK: - Speech models
+
+  static func supportedLocales() async -> [String] {
+    await SpeechTranscriber.supportedLocales.map { $0.identifier(.bcp47) }.sorted()
+  }
+
+  static func installedLocales() async -> [String] {
+    await SpeechTranscriber.installedLocales.map { $0.identifier(.bcp47) }
+  }
+
+  /// Asks macOS to fetch the speech model for a language. This is the one
+  /// thing in the app that causes a download, the system performs it, and it
+  /// only happens when the user presses the button for it.
+  static func installModel(_ id: String) async throws {
+    let t = SpeechTranscriber(locale: Locale(identifier: id), preset: .progressiveTranscription)
+    if let request = try await AssetInventory.assetInstallationRequest(supporting: [t]) {
+      try await request.downloadAndInstall()
+    }
+  }
+
+  // MARK: - Start
+
+  func start(locale: String, folder: URL) async {
+    guard state == .idle else { return }
+    state = .starting
+    problem = nil
+    lines = []
+    draftMe = ""; draftOthers = ""
+    lastFile = nil
+    await echo.clear()
+    gate.reset()
+
+    guard await Transcriber.installedLocales().contains(locale) else {
+      problem = "The \(locale) speech model is not installed. Download it in Settings."
+      state = .idle
+      return
+    }
+
+    let now = Date()
+    startedAt = now
+    writer = TranscriptWriter(folder: folder, startedAt: now)
+
+    // Through headphones the call never reaches the microphone, so muting the
+    // microphone while the call talks would only throw away the user's words.
+    gating = Audio.currentOutput()?.isLoudspeaker ?? true
+
+    await openMicrophoneChannel(locale)
+    await openSystemChannel(locale)
+
+    guard mic != nil || system != nil else {
+      writer = nil; startedAt = nil
+      state = .idle
+      return
+    }
+    state = .active
+  }
+
+  private func makeChannel(_ speaker: Line.Speaker, locale: String) async -> Channel? {
+    let transcriber = SpeechTranscriber(locale: Locale(identifier: locale),
+                                        preset: .progressiveTranscription)
+    let analyzer = SpeechAnalyzer(modules: [transcriber])
+    guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+      problem = "No compatible audio format for \(speaker.rawValue)."
+      return nil
+    }
+    let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
+    let results = consumeResults(speaker, transcriber)
+    do {
+      try await analyzer.start(inputSequence: stream)
+    } catch {
+      results.cancel()
+      problem = "\(speaker.rawValue): transcription did not start: \(error.localizedDescription)"
+      return nil
+    }
+    return Channel(analyzer: analyzer, input: input, format: format, results: results)
+  }
+
+  private func openMicrophoneChannel(_ locale: String) async {
+    guard let channel = await makeChannel(.me, locale: locale) else { return }
+    mic = channel
+    startMicrophoneEngine()
+  }
+
+  /// Also called again when the audio hardware changes mid-call — AirPods
+  /// connecting, a headset being unplugged — which stops a running engine.
+  private func startMicrophoneEngine() {
+    stopMicrophoneEngine()
+    guard let channel = mic else { return }
+    guard let device = Audio.microphone() else { problem = "No microphone found."; return }
+    do {
+      let engine = try Transcriber.microphoneEngine(device: device.id, target: channel.format,
+                                                    input: channel.input, gate: gate, gating: gating)
+      self.engine = engine
+      engineObserver = NotificationCenter.default.addObserver(
+        forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+      ) { [weak self] _ in
+        Task { @MainActor in
+          guard let self, self.state == .active else { return }
+          self.gating = Audio.currentOutput()?.isLoudspeaker ?? true
+          self.startMicrophoneEngine()
+        }
+      }
+    } catch {
+      problem = "Microphone (\(device.name)) did not start: \(error.localizedDescription)"
+    }
+  }
+
+  private func stopMicrophoneEngine() {
+    if let o = engineObserver { NotificationCenter.default.removeObserver(o); engineObserver = nil }
+    engine?.inputNode.removeTap(onBus: 0)
+    engine?.stop()
+    engine = nil
+  }
+
+  private struct CaptureError: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+  }
+
+  /// Built off the main actor on purpose: the tap block runs on an audio
+  /// thread and must not be mistaken for main-actor code.
+  private nonisolated static func microphoneEngine(
+    device: AudioDeviceID, target: AVAudioFormat,
+    input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate, gating: Bool
+  ) throws -> AVAudioEngine {
+    let engine = AVAudioEngine()
+    guard let unit = engine.inputNode.audioUnit else { throw CaptureError("no audio unit") }
+    var d = device
+    let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice,
+                                      kAudioUnitScope_Global, 0, &d,
+                                      UInt32(MemoryLayout<AudioDeviceID>.size))
+    guard status == noErr else { throw CaptureError("could not select the device (\(status))") }
+
+    engine.reset()
+    let inputFormat = engine.inputNode.inputFormat(forBus: 0)
+    guard inputFormat.sampleRate > 0 else { throw CaptureError("invalid input format") }
+
+    // Only the first channel is wanted; some devices hand back several.
+    guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: inputFormat.sampleRate,
+                                   channels: 1, interleaved: false),
+          let converter = AVAudioConverter(from: mono, to: target)
+    else { throw CaptureError("could not convert the input format") }
+
+    engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { buffer, _ in
+      guard let source = buffer.floatChannelData?[0],
+            let voice = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength),
+            let destination = voice.floatChannelData?[0] else { return }
+      voice.frameLength = buffer.frameLength
+      memcpy(destination, source, Int(buffer.frameLength) * MemoryLayout<Float>.size)
+
+      // On loudspeakers the call is in this signal too. Rather than transcribe
+      // it twice and sort it out afterwards, the microphone is simply not
+      // listened to while the call is audible.
+      if gating, gate.callIsTalking { return }
+      guard let converted = convert(voice, to: target, with: converter) else { return }
+      input.yield(AnalyzerInput(buffer: converted))
+    }
+    engine.prepare()
+    try engine.start()
+    return engine
+  }
+
+  /// Everything playing on the Mac, tapped without touching the output. It
+  /// does not matter whether the audio was already playing when this starts.
+  private func openSystemChannel(_ locale: String) async {
+    guard let channel = await makeChannel(.others, locale: locale) else { return }
+    guard startSystemTap(channel) else {
+      channel.input.finish()
+      channel.results.cancel()
+      await channel.analyzer.cancelAndFinishNow()
+      problem = "Could not capture system audio. Allow Local Live Transcription under System Settings › "
+        + "Privacy & Security › Screen & System Audio Recording › System Audio Recording Only."
+      return
+    }
+    system = channel
+
+    // The tap follows the output device it was created on. When the output
+    // changes mid-call, rebuild it so "Others" keeps arriving.
+    let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+      Task { @MainActor in
+        guard let self, self.state == .active, let channel = self.system else { return }
+        self.gating = Audio.currentOutput()?.isLoudspeaker ?? true
+        self.tap.stop()
+        _ = self.startSystemTap(channel)
+      }
+    }
+    outputListener = block
+    AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject),
+                                        &Transcriber.outputAddress, .main, block)
+  }
+
+  private func startSystemTap(_ channel: Channel) -> Bool {
+    tap.start(Transcriber.systemHandler(target: channel.format, input: channel.input, gate: gate))
+  }
+
+  private nonisolated static func systemHandler(
+    target: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate
+  ) -> (AVAudioPCMBuffer) -> Void {
+    var converter: AVAudioConverter?
+    return { buffer in
+      gate.noteCallLevel(rms(buffer))
+      if converter?.inputFormat != buffer.format {
+        converter = AVAudioConverter(from: buffer.format, to: target)
+      }
+      guard let converter, let converted = convert(buffer, to: target, with: converter) else { return }
+      input.yield(AnalyzerInput(buffer: converted))
+    }
+  }
+
+  private nonisolated static func convert(_ buffer: AVAudioPCMBuffer, to target: AVAudioFormat,
+                                          with converter: AVAudioConverter) -> AVAudioPCMBuffer? {
+    let ratio = target.sampleRate / buffer.format.sampleRate
+    guard let out = AVAudioPCMBuffer(pcmFormat: target,
+            frameCapacity: AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 1024) else { return nil }
+    var error: NSError?
+    var delivered = false
+    converter.convert(to: out, error: &error) { _, status in
+      if delivered { status.pointee = .noDataNow; return nil }
+      delivered = true; status.pointee = .haveData; return buffer
+    }
+    return (error == nil && out.frameLength > 0) ? out : nil
+  }
+
+  private nonisolated static func rms(_ buffer: AVAudioPCMBuffer) -> Float {
+    guard let channel = buffer.floatChannelData?[0] else { return 0 }
+    var sum: Float = 0
+    let n = Int(buffer.frameLength)
+    for i in 0..<n { sum += channel[i] * channel[i] }
+    return n > 0 ? (sum / Float(n)).squareRoot() : 0
+  }
+
+  // MARK: - Results
+
+  /// Consume one channel's results: drafts show up as they come, settled text
+  /// is committed — and on the microphone, checked against the echo first.
+  private func consumeResults(_ speaker: Line.Speaker, _ transcriber: SpeechTranscriber) -> Task<Void, Never> {
+    Task { [weak self] in
+      do {
+        for try await result in transcriber.results {
+          guard let self else { return }
+          let text = String(result.text.characters)
+          guard result.isFinal else { await self.showDraft(speaker, text); continue }
+          await self.showDraft(speaker, "")
+          if speaker == .others {
+            await self.echo.record(fromSystem: text)
+            self.append(speaker, text)
+          } else {
+            self.hold(text)
+          }
+        }
+      } catch is CancellationError {
+      } catch {
+        self?.problem = "\(speaker.rawValue): \(error.localizedDescription)"
+      }
+    }
+  }
+
+  private func hold(_ text: String) {
+    let spoken = Date()
+    // Through headphones there is no echo to wait for.
+    guard gating else { append(.me, text, at: spoken); return }
+    let id = UUID()
+    held[id] = Task { [weak self] in
+      guard let self else { return }
+      try? await Task.sleep(nanoseconds: self.holdBack)
+      if !(await self.echo.isEcho(text)) { self.append(.me, text, at: spoken) }
+      self.held[id] = nil
+    }
+  }
+
+  private func showDraft(_ speaker: Line.Speaker, _ text: String) async {
+    if speaker == .others { draftOthers = text; return }
+    // Speaker echo comes in here too: if it is already on the call's side,
+    // there is no reason to show it on the user's.
+    if gating, !text.isEmpty, await echo.isEcho(text) { draftMe = ""; return }
+    draftMe = text
+  }
+
+  private func append(_ speaker: Line.Speaker, _ text: String, at time: Date = Date()) {
+    let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !t.isEmpty else { return }
+    let line = Line(speaker: speaker, time: time, text: t)
+    lines.append(line)
+    writer?.append(line)
+    if let failure = writer?.failure { problem = failure }
+    lastFile = writer?.fileURL
+  }
+
+  // MARK: - Stop
+
+  func stop() async {
+    guard state == .active else { return }
+    state = .stopping
+
+    if let block = outputListener {
+      AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject),
+                                             &Transcriber.outputAddress, .main, block)
+      outputListener = nil
+    }
+    tap.stop()
+    stopMicrophoneEngine()
+
+    // Ending the input does not by itself end the analysis; the analyzer has
+    // to be told to finalize, or the last words never become final.
+    let channels = [mic, system].compactMap { $0 }
+    mic = nil; system = nil
+    for c in channels { c.input.finish() }
+    for c in channels { await Transcriber.finish(c) }
+    for task in held.values { await task.value }
+    held.removeAll()
+
+    writer?.close()
+    lastFile = writer?.fileURL
+    writer = nil
+    draftMe = ""; draftOthers = ""
+    startedAt = nil
+    state = .idle
+  }
+
+  /// Finalizes what is left, but never lets a stuck analyzer keep the app in
+  /// "stopping" forever.
+  private static func finish(_ channel: Channel) async {
+    let watchdog = Task {
+      try? await Task.sleep(nanoseconds: 8_000_000_000)
+      if !Task.isCancelled {
+        await channel.analyzer.cancelAndFinishNow()
+        channel.results.cancel()
+      }
+    }
+    try? await channel.analyzer.finalizeAndFinishThroughEndOfInput()
+    await channel.results.value
+    watchdog.cancel()
+  }
+}

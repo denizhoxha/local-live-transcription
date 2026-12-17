@@ -1,0 +1,137 @@
+# Test plan
+
+Covers the three properties that matter most: it starts and stops by itself
+(requirement 1), it never writes audio to disk (requirement 3), and it never
+uses the network (requirement 7).
+
+Setup for all tests: build and launch the app, grant the three permissions,
+choose a transcripts folder in Settings, and make sure the language's speech
+model is installed. Commands are run from the repository root. They assume:
+
+```bash
+APP="build/Build/Products/Debug/Local Live Transcription.app"
+```
+
+```bash
+BUNDLE=io.github.denizhoxha.LocalLiveTranscription
+```
+
+## 1. Auto-start and auto-stop
+
+Watch the app's state log in one terminal (it logs state changes only, never
+transcript text). The full path matters in zsh, where `log` is a shell builtin:
+
+```bash
+/usr/bin/log stream --info --predicate 'subsystem == "io.github.denizhoxha.LocalLiveTranscription"' --style compact
+```
+
+| # | Step | Expected |
+|---|---|---|
+| 1.1 | App idle, no app using the microphone. | Menu-bar icon is outlined. Menu says "Waiting for a call". |
+| 1.2 | In a second terminal run `swift Tests/hold-mic.swift 20` (stands in for a call app; the terminal needs Microphone permission). Speak a sentence. | Within about 1 s the log shows `starting` then `transcribing`, and the icon becomes filled. The spoken sentence appears in the Live Transcript window as **Me**. |
+| 1.3 | While 1.2 is running, play speech through the Mac: `say "this is the other side of the call"`. | The sentence appears as **Others**. |
+| 1.4 | Wait for the helper to print `released`. | About 3 s later the log shows `stopping` then `stopped: N Me lines, N Others lines, <file>.md`, and the icon goes back to outlined. A new `YYYY-MM-DD_HH-MM-SS.md` is in the transcripts folder with the **Me** and **Others** lines. |
+| 1.5 | Repeat 1.2 without speaking and without playing anything. | Starts and stops as before. The log ends with `no file (nothing was said)` and no file is created. |
+| 1.6 | Repeat with a real call app (FaceTime, Zoom, Meet in a browser). | Same start and stop behaviour, with no button pressed. |
+
+The app's own use of the microphone must not keep it running: 1.4 passing
+proves that, because the app is itself capturing when the helper lets go.
+
+## 3. No audio is written to disk
+
+Static checks:
+
+```bash
+grep -rnE "AVAudioFile|ExtAudioFile|AudioFileCreate|AVAssetWriter|AVAudioRecorder|temporaryDirectory|NSTemporaryDirectory|mkstemp" LocalLiveTranscription --include='*.swift'
+```
+
+Expected: no output. The source never names an API that can write an audio
+file or a temp file.
+
+```bash
+for f in "$APP"/Contents/MacOS/*; do nm -u "$f"; done | grep -ciE "AVAudioFile|ExtAudioFile|AudioFileCreate|AVAssetWriter|AVAudioRecorder"
+```
+
+Expected: `0`. The compiled binary does not link any of them either.
+
+Dynamic check. The app is sandboxed, so the only places it is able to write
+are its own container (which includes its temp directory) and the transcripts
+folder you chose. Create a marker, run a call, then list every file the call
+left behind in those places:
+
+```bash
+touch /tmp/llt-marker
+```
+
+Run test 1.2–1.4 (speak, and play audio), then, with `FOLDER` set to your
+transcripts folder:
+
+```bash
+find "$FOLDER" ~/Library/Containers/$BUNDLE -type f -newer /tmp/llt-marker -exec file {} +
+```
+
+Expected: exactly one new `.md` file, reported as text, plus at most
+preference and cache `.plist`/database files. No file that `file` reports as
+audio or generic `data` of a size that grows with call length.
+
+While a call is being transcribed, also confirm that no audio file is open:
+
+```bash
+lsof -p "$(pgrep -x 'Local Live Transcription')" | grep -iE "\.(wav|caf|m4a|aac|aif|aiff|mp3|pcm|raw)$"
+```
+
+Expected: no output.
+
+Optional, strongest form (needs `sudo`): trace every file the process writes
+during a call and check that the `.md` is the only thing written.
+
+```bash
+sudo fs_usage -w -f filesys "Local Live Transcription" | grep -E "WrData|write|open.*W"
+```
+
+## 7. No network connection
+
+Static checks:
+
+```bash
+codesign -d --entitlements - --xml "$APP" | plutil -p -
+```
+
+Expected: `com.apple.security.app-sandbox` is `true`, and neither
+`com.apple.security.network.client` nor `com.apple.security.network.server`
+appears. A sandboxed app without those entitlements cannot open any network
+connection; macOS blocks the attempt.
+
+```bash
+grep -rnE "URLSession|URLRequest|NWConnection|NWListener|CFSocket|CFStream|import Network|WKWebView|https?://" LocalLiveTranscription --include='*.swift'
+```
+
+Expected: no output.
+
+```bash
+for f in "$APP"/Contents/MacOS/*; do nm -u "$f"; done | grep -ciE "URLSession|NWConnection|nw_connection|CFSocket"
+```
+
+Expected: `0`.
+
+Dynamic checks, while a call is being transcribed (test 1.2–1.3):
+
+```bash
+lsof -a -i -p "$(pgrep -x 'Local Live Transcription')"
+```
+
+Expected: no output. The process holds no network socket.
+
+```bash
+nettop -P -L 1 -p "$(pgrep -x 'Local Live Transcription')"
+```
+
+Expected: only the header line, or a row with zero bytes in and out.
+
+Finally, turn Wi-Fi off (and unplug Ethernet) and repeat test 1.2–1.4.
+Expected: identical behaviour. Transcription does not depend on a connection.
+
+Note: pressing **Download** for a language model in Settings makes macOS fetch
+that model from Apple. The download is done by a system service, not by this
+app, and never happens unless you press the button. Run the tests above with
+the model already installed.

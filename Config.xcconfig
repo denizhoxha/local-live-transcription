@@ -1,0 +1,12 @@
+// Signing.
+//
+// macOS ties the Microphone and System Audio permissions to the code
+// signature. An ad-hoc signature ("Sign to Run Locally") changes on every
+// build, so the permissions have to be granted again after each rebuild.
+// To keep them, copy Local.xcconfig.example to Local.xcconfig and put your
+// team ID in it. Local.xcconfig is not committed.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

@@ -1,218 +1,124 @@
-# Acta
+# Local Live Transcription
 
-Transcribes your meetings **as they happen**, on your Mac, without the audio ever
-leaving the machine. No account, no subscription, no bot joining the call.
+A macOS menu-bar app that transcribes your calls automatically, entirely on
+your Mac.
 
-It tells apart what you say from what everyone else says, and writes a Markdown
-file you can read while the meeting is still going.
+- **Starts by itself.** When any other app starts using the microphone, it
+  begins transcribing. When the microphone is released, it stops and closes the
+  file. There is no record button.
+- **Both sides of the call.** Your microphone is labelled **Me**; everything
+  the Mac plays is labelled **Others**. Works with any call app.
+- **No audio is kept.** Audio exists only as in-memory buffers on its way to
+  the speech recogniser. Nothing audio is ever written to disk, temp files
+  included.
+- **Apple's on-device speech recognition** (`SpeechAnalyzer` with
+  `SpeechTranscriber`). English by default; the language is a setting.
+- **Live transcript window** that shows the text as it is spoken.
+- **One Markdown file per call**, in a folder you choose, named by date and
+  time (`2026-12-17_14-03-22.md`). Text only.
+- **Fully local and free.** No network access, no analytics, no accounts, no
+  API keys, no third-party dependencies. The app is sandboxed *without* the
+  network entitlement, so macOS itself refuses it any connection.
 
+```markdown
+# Call 2026-12-17 14:03
+
+**Others** [14:03:31]: So the price tooltip, is that per line item?
+
+**Me** [14:03:38]: Per bay, because the front desk can't see the tech column.
 ```
-[09:14:22] them: So the price tooltip — per line item?
-[09:14:31] you:  Per bay, because the front desk can't see the tech column.
-```
 
----
+## Requirements
 
-## Why it exists
+- Apple silicon Mac
+- macOS 26 or later
+- Xcode 26 or later
 
-Meeting-notes tools get transcription right and privacy wrong: they ship the
-audio of your conversations — with clients, with numbers, with half-made
-decisions — to somebody else's server.
+## Build
 
-macOS 26 ships `SpeechAnalyzer`, speech recognition that runs **on device** and
-is good. Acta is the application that was missing around it.
+1. Clone the repository and open `LocalLiveTranscription.xcodeproj` in Xcode.
+2. Recommended: set up signing so macOS remembers the permissions you grant.
+   Copy `Local.xcconfig.example` to `Local.xcconfig` and put your Apple
+   Developer team ID in it (a free Apple ID team works). Without this the app
+   is signed ad hoc ("Sign to Run Locally"), which still runs, but macOS treats
+   every rebuild as a new app and asks for the permissions again.
+3. Press **Run** (⌘R), or build from the command line:
 
-There is a second, less obvious reason. A meeting summary loses exactly what
-matters. *What* was decided survives any summary; *why* it was decided only
-exists in the raw sentence somebody said in passing. So Acta keeps the full
-transcript as plain text and never tries to summarise it.
+   ```bash
+   xcodebuild -project LocalLiveTranscription.xcodeproj -scheme LocalLiveTranscription -configuration Release -derivedDataPath build build
+   ```
 
-## What it does
+   The app is then at `build/Build/Products/Release/Local Live Transcription.app`.
+   Copy it to `/Applications` if you want to keep it.
 
-- **Live transcription**, while the meeting is happening.
-- **Two sources, kept apart**: your microphone (`you`) and the call audio (`them`).
-- **Notices you joined a meeting** — Zoom, Teams, Meet, Discord — and offers to
-  record from the menu bar.
-- **One `.md` per meeting** in `~/Documents/Acta/meetings`. Plain text: anything
-  opens it, `grep` searches it, an agent reads it.
-- **Fixes proper nouns** on the way out, with a dictionary you fill in.
-- **No network.** No server, no API key, no telemetry.
+The project file is generated from `project.yml` with
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) and committed, so XcodeGen is
+only needed if you change `project.yml`.
+
+## Permissions
+
+The app asks for all three the first time it launches. Each can be changed
+later in **System Settings › Privacy & Security**.
+
+| Permission | Why | Where to grant it |
+|---|---|---|
+| **Microphone** | To transcribe what you say ("Me"). | Privacy & Security › Microphone |
+| **System audio capture** | To transcribe what the other people say ("Others"). | Privacy & Security › Screen & System Audio Recording › **System Audio Recording Only** (the second list on that pane). The app does not need, and does not ask for, screen recording. |
+| **Speech Recognition** | On-device speech-to-text. | Privacy & Security › Speech Recognition |
+
+If you declined a prompt, switch the app on in the pane above, or use
+**Settings… › Permissions › Ask Again** from the app's menu. If "Others" never
+appears in transcripts, the system-audio permission is the one that is missing.
+
+## Use
+
+1. Launch the app. A waveform-in-a-circle icon appears in the menu bar:
+   outlined while idle, **filled while a call is being transcribed**.
+2. Open **Settings…** from the menu and choose the transcripts folder. (Until
+   you choose one, transcripts go to the app's own container, shown in
+   Settings.) Pick the language there too. If its speech model is not on your
+   Mac, press **Download**: macOS fetches it from Apple once. That download is
+   performed by the system and is the only network activity the app can cause.
+3. Join a call in any app. Transcription starts within about a second of the
+   call app opening the microphone, and stops about three seconds after it
+   releases it.
+4. **Show Live Transcript** opens the window with the text as it is spoken.
+
+Things worth knowing:
+
+- Anything that opens a microphone counts as a "call": a meeting app, a browser
+  tab, Voice Memos, dictation.
+- If a call app keeps the microphone open while you are muted, transcription
+  carries on, which is what you want during a call.
+- A file is only created once something has been said, so a microphone that is
+  opened and closed in silence leaves nothing behind.
+- When the call plays through the Mac's own loudspeakers, the microphone hears
+  the other people too. To avoid transcribing them twice, the microphone is
+  ignored while the call is audible, so words you speak *over* someone else can
+  be lost. With headphones there is no such limit.
 
 ## How it works
 
-```
-  microphone ─────────────► SpeechTranscriber ──┐
-                                                 ├──► echo filter ──► .md
-  system audio ───────────► SpeechTranscriber ──┘
-   (process tap)
-```
-
-### Capturing system audio
-
-This is the hard part, and it took three attempts.
-
-**ScreenCaptureKit** was the first and it did not work: the stream starts, the
-permission is granted, a video output is registered… and it never delivers a
-single audio buffer.
-
-**A virtual driver** ([BlackHole](https://github.com/ExistentialAudio/BlackHole))
-did work: build a multi-output device and read it like a microphone. But it has a
-fatal flaw in practice — **it forces you to start recording before any sound
-begins**, because apps already playing keep sending audio to the previous device.
-And you remember to record once the meeting is already underway.
-
-**What shipped: a CoreAudio process tap** (`AudioHardwareCreateProcessTap`,
-macOS 14.4+). It taps system audio **without touching the output or the
-routing**:
-
-- you can launch it mid-call;
-- the volume keys keep working;
-- nothing extra to install.
-
-The permission is the trap: on macOS, system audio lives under the **screen
-recording** permission. Without it the tap is created just fine,
-`AudioDeviceStart` returns `noErr`… and not one buffer arrives. It fails
-silently, which is the worst way to fail — so Acta asks for it explicitly and
-shows a signal meter per channel, so a dead channel is visible in the moment
-instead of at read time.
-
-### Keeping the speakers out of your channel
-
-If you listen through speakers — most people do — your microphone also picks up
-everyone else, and the `you` channel ends up duplicating the whole `them`
-channel.
-
-**The microphone is muted while the call is audible.** Crude, but it runs live,
-needs no model, and does not touch the audio you are listening to. It is the
-approach the open source meeting recorders actually ship.
-
-The threshold is learned, not set. The first attempt used a fixed number that
-sounded reasonable (0.012) and never fired once: a process tap delivers far
-quieter samples than a microphone does, so the bar sat above everything that
-channel ever produced, and a gate that never closes looks exactly like a gate
-that does not work. Now the floor is tracked — falling fast through silences,
-rising slowly — and the gate closes when the signal jumps 3.5× above it.
-
-**The honest cost:** a sentence spoken *over* somebody else is lost rather than
-duplicated. Turn-taking is unaffected.
-
-#### Two approaches that were tried and dropped
-
-**Comparing the transcripts.** The first version dropped anything from the
-microphone that had already appeared on the call, using word and bigram overlap.
-Every one of its failures came from the same root — it acts after the fact. It
-could not judge short phrases ("A puerta o." carries one long word, so it was
-never examined), it had to hold the microphone channel back several seconds so
-the other side could arrive first, and every near-miss printed the same sentence
-in both columns. It survives as a backstop, literal matches only.
-
-**Apple's voice processing** (`setVoiceProcessingEnabled`). This one *works*:
-measured at 97.6% less microphone energy with the same audio playing. It was
-still dropped, because it assumes it is running a call and ducks everything else
-so the local speaker is heard over it — quieting the meeting you are trying to
-listen to. The ducking level can be lowered, not turned off: the API's own floor
-is named `min`, not `none`. None of the projects that solved this problem use it,
-which in hindsight was the clue.
-
-Real echo cancellation with an aligned reference signal is what removes the
-trade-off. Acta already captures the reference; what is missing is the alignment
-and the model.
-
-### Noticing the meeting
-
-Two signals, because one is not enough:
-
-1. **Who grabbed the microphone** — CoreAudio's process list
-   (`kAudioHardwarePropertyProcessObjectList`). Strong, permission-free, no false
-   positives. Works for native Zoom and Teams.
-2. **What page is open** — in a Meet lobby the browser is already playing audio
-   while the microphone still reads as free, so the first signal arrives too
-   late. And the lobby is exactly when the prompt is useful.
-
-A Meet tab forgotten in a background window does not trigger anything: the
-browser also has to have audio going.
-
-## Install
-
-Requires macOS 26 (Tahoe) or later, on Apple Silicon.
-
-```sh
-git clone https://github.com/joseguzmann/acta.git
-cd acta && ./build.sh
-open Acta.app
-```
-
-Two things the first time:
-
-1. In **Settings**, download the speech model for your language.
-2. Accept the **screen and system audio recording** permission. Without it there
-   is no call channel.
-
-> **A trap worth knowing.** Adding a language under System Settings does **not**
-> download its speech model — it has to be requested explicitly, and Acta has the
-> button for it. Also, not every locale exists: Spanish is `es_CL`, `es_ES`,
-> `es_MX`, `es_US`. A Mac set to `es_EC` will fail to recognise anything, without
-> saying why.
-
-## What to expect from the quality
-
-Measured against a script, with audio playing in the background:
-
-| Situation | Result |
+| File | Role |
 |---|---|
-| Turn-taking (others quiet while you talk) | The sentence comes out whole |
-| You talk **over** someone | That stretch mixes and breaks |
-| Proper nouns | Badly, almost always |
+| `MicMonitor.swift` | Listens for `kAudioDevicePropertyDeviceIsRunningSomewhere` on every input device, and reads CoreAudio's per-process `kAudioProcessPropertyIsRunningInput` to tell other apps' use of the microphone from its own. |
+| `SystemTap.swift` | System audio through a CoreAudio process tap. |
+| `Transcriber.swift` | Microphone capture, two `SpeechAnalyzer` pipelines, echo handling. |
+| `TranscriptWriter.swift` | Appends each final line to the call's Markdown file. |
+| `LocalLiveTranscriptionApp.swift` | Menu-bar item and the start/stop logic. |
 
-Proper nouns are the real weak spot: *Agents Booster* came out as "Agence busca",
-*Supabase* as "supervise", *YouTrack* as "Utrak". Apple Speech takes no custom
-vocabulary, so Acta corrects **on the way out** using
-`~/Documents/Acta/corrections.tsv`. The engine invents a different variant every
-time, so that file fills up with use.
+## Test plan
 
-**Do not quote a proper noun from a transcript without checking it.**
+See [TESTPLAN.md](TESTPLAN.md) for how to verify auto-start, that no audio file
+is ever created, and that no network connection is made.
 
-## Reading them from an agent
+## Credits and licence
 
-Acta ships an **MCP** server (`MCP/acta-mcp`, stdio, no network) with three
-tools: `list_meetings`, `read_meeting` and `meeting_running`.
+This is a fork of [Acta](https://github.com/joseguzmann/acta) by Jose Guzman,
+used under the MIT licence. The system-audio tap, the CoreAudio device helpers,
+the echo handling and the transcription pipeline come from Acta. This fork
+removes Acta's meeting library, browser-tab detection, MCP server and
+corrections dictionary, and adds automatic start and stop, the folder setting,
+the Me/Others output format, sandboxing and the Xcode project.
 
-`read_meeting` with the id `current` returns the meeting being recorded right
-now, and it can be re-read as often as needed **while the meeting is still
-going** — which is the use case that motivated all of this: asking an agent about
-something said two minutes ago, without leaving the call.
-
-```json
-"acta": { "type": "stdio", "command": "/path/to/acta/MCP/acta-mcp", "args": [] }
-```
-
-## Layout
-
-| File | What it solves |
-|---|---|
-| `Recorder.swift` | The engine: two channels, transcription, incremental writing |
-| `SystemTap.swift` | The process tap: system audio without touching the output |
-| `Echo.swift` | Subtracting from the microphone what already came through the system |
-| `MeetingDetector.swift` | Which processes hold the microphone, which tabs are open |
-| `Library.swift` | The history, which is a folder of files |
-| `Corrections.swift` | Output-side dictionary for proper nouns |
-| `Audio.swift` | CoreAudio devices |
-| `Views.swift`, `MainView.swift`, `ActaApp.swift` | The interface |
-| `MCP/acta-mcp.swift` | MCP server over stdio |
-
-There is deliberately no database: a meeting is a `.md` in a folder. Back it up
-with `cp`, search it with `grep`, version it with git, and still read it in ten
-years.
-
-## Limitations
-
-- **No diarisation within `them`.** Three people on the call all come out as
-  `them`.
-- **Without the system audio permission only the microphone is recorded** —
-  which through speakers still captures everyone, but with no way to tell who
-  spoke.
-- **Requires macOS 26**: `SpeechAnalyzer` does not exist before it.
-
-## License
-
-MIT.
+MIT, see [LICENSE](LICENSE).

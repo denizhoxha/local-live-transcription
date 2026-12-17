@@ -18,6 +18,9 @@ enum Audio {
     /// which changes whether any echo handling is needed at all.
     var isLoudspeaker: Bool { transport == kAudioDeviceTransportTypeBuiltIn }
 
+    /// The private aggregate device this app creates around its system-audio tap.
+    var isOurs: Bool { uid == SystemTap.aggregateUID }
+
     /// An iPhone offered over Continuity, a loopback driver, an aggregate. All
     /// of them are real input devices and none of them is what someone means by
     /// "my microphone" when they start recording a meeting.
@@ -107,14 +110,10 @@ enum Audio {
   /// enumerates first. A phone handed over by Continuity is a real input device
   /// and never the one someone means when they start recording a meeting.
   ///
-  /// - an explicit choice always wins
-  /// - otherwise the system default, unless it is borrowed or virtual
+  /// - the system default, unless it is borrowed or virtual
   /// - otherwise the Mac's own microphone, by transport type rather than by name
-  static func microphone(preferred uid: String? = nil) -> Device? {
-    let candidates = inputs()
-    if let uid, !uid.isEmpty, let chosen = candidates.first(where: { $0.uid == uid }) {
-      return chosen
-    }
+  static func microphone() -> Device? {
+    let candidates = inputs().filter { !$0.isOurs }
     if let fallback = defaultInput(), fallback.inputChannels > 0, !fallback.isBorrowed {
       return fallback
     }

@@ -1,0 +1,42 @@
+# Source of truth for LocalLiveTranscription.xcodeproj.
+# The generated project is committed; regenerate with `xcodegen` after editing this.
+name: LocalLiveTranscription
+options:
+  bundleIdPrefix: io.github.denizhoxha
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+targets:
+  LocalLiveTranscription:
+    type: application
+    platform: macOS
+    sources:
+      - path: LocalLiveTranscription
+        excludes:
+          - "*.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.denizhoxha.LocalLiveTranscription
+        PRODUCT_NAME: Local Live Transcription
+        PRODUCT_MODULE_NAME: LocalLiveTranscription
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        ARCHS: arm64
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: LocalLiveTranscription/LocalLiveTranscription.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: LocalLiveTranscription/Info.plist
+      properties:
+        CFBundleDisplayName: Local Live Transcription
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSMicrophoneUsageDescription: Local Live Transcription transcribes your voice during calls. Audio is never saved and never leaves this Mac.
+        NSAudioCaptureUsageDescription: Local Live Transcription listens to call audio so it can transcribe what the other people say. Audio is never saved and never leaves this Mac.
+        NSSpeechRecognitionUsageDescription: Local Live Transcription uses on-device speech recognition. Nothing is sent anywhere.

@@ -1,0 +1,4 @@
+// Copy to Local.xcconfig and fill in your Apple Developer team ID
+// (Xcode › Settings › Accounts, or the "OU" field of your signing certificate).
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = XXXXXXXXXX

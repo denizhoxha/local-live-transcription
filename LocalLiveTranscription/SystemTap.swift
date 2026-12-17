@@ -18,7 +18,7 @@ final class SystemTap {
   private(set) var format: AVAudioFormat?
   private var onBuffer: ((AVAudioPCMBuffer) -> Void)?
 
-  static let aggregateUID = "dev.joseguzman.acta.tap"
+  static let aggregateUID = "io.github.denizhoxha.LocalLiveTranscription.tap"
 
   /// System audio has its own permission — "System Audio Recording Only",
   /// separate from screen recording — and there is no preflight API for it.
@@ -37,14 +37,14 @@ final class SystemTap {
     self.onBuffer = onBuffer
 
     let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
-    desc.name = "Acta"
+    desc.name = "Local Live Transcription"
     desc.isPrivate = true
     desc.muteBehavior = .unmuted
     guard AudioHardwareCreateProcessTap(desc, &tapID) == noErr, tapID != 0 else { return false }
 
     // A private aggregate device holding nothing but the tap.
     let aggregate: [String: Any] = [
-      kAudioAggregateDeviceNameKey as String: "Acta (system audio)",
+      kAudioAggregateDeviceNameKey as String: "Local Live Transcription (system audio)",
       kAudioAggregateDeviceUIDKey as String: SystemTap.aggregateUID,
       kAudioAggregateDeviceIsPrivateKey as String: true,
       kAudioAggregateDeviceIsStackedKey as String: false,
