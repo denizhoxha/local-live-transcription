@@ -4,7 +4,7 @@ Covers the three properties that matter most: it starts and stops correctly,
 by hand and automatically (requirement 1), it never writes audio to disk (requirement 3), and it never
 uses the network (requirement 7).
 
-Setup for all tests: build and launch the app, grant the three permissions,
+Setup for all tests: build and launch the app, grant the two permissions,
 choose a transcripts folder in Settings, and make sure the language's speech
 model is installed. Commands are run from the repository root. They assume:
 

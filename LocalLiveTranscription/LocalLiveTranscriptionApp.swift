@@ -1,6 +1,5 @@
 import SwiftUI
 import AVFoundation
-import Speech
 import os
 import Combine
 
@@ -166,9 +165,8 @@ final class AppModel: ObservableObject {
   /// permission prompts appear.
   func requestPermissions() async {
     _ = await AVCaptureDevice.requestAccess(for: .audio)
-    await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-      SFSpeechRecognizer.requestAuthorization { _ in c.resume() }
-    }
+    // No Speech Recognition request: that permission belongs to the older
+    // SFSpeechRecognizer. SpeechAnalyzer runs on-device without it.
     // System audio has no "ask" API: the prompt appears the first time a tap
     // is started. Start one briefly, throw the audio away, and stop.
     guard transcriber.state == .idle else { return }

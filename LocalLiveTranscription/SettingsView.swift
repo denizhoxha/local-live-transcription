@@ -111,7 +111,7 @@ struct SettingsView: View {
       }
 
       Section("Permissions") {
-        Text("Microphone, System Audio Recording Only and Speech Recognition are needed. macOS asks on first launch; if you declined, change it in System Settings.")
+        Text("Microphone and System Audio Recording Only are needed. macOS asks on first launch; if you declined, change it in System Settings.")
           .font(.callout).foregroundStyle(.secondary)
         Button("Ask Again") { Task { await AppModel.shared.requestPermissions() } }
       }

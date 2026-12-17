@@ -62,14 +62,17 @@ only needed if you change `project.yml`.
 
 ## Permissions
 
-The app asks for all three the first time it launches. Each can be changed
+The app asks for both the first time it launches. Each can be changed
 later in **System Settings › Privacy & Security**.
 
 | Permission | Why | Where to grant it |
 |---|---|---|
 | **Microphone** | To transcribe what you say ("Me"). | Privacy & Security › Microphone |
 | **System audio capture** | To transcribe what the other people say ("Others"). | Privacy & Security › Screen & System Audio Recording › **System Audio Recording Only** (the second list on that pane). The app does not need, and does not ask for, screen recording. |
-| **Speech Recognition** | On-device speech-to-text. | Privacy & Security › Speech Recognition |
+
+The app does not ask for **Speech Recognition**. That permission, with its
+"speech data will be sent to Apple" wording, belongs to Apple's older
+recogniser; the on-device one used here works without it.
 
 If you declined a prompt, switch the app on in the pane above, or use
 **Settings… › Permissions › Ask Again** from the app's menu. If "Others" never

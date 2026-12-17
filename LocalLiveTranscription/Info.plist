@@ -28,7 +28,5 @@
 	<string>Local Live Transcription listens to call audio so it can transcribe what the other people say. Audio is never saved and never leaves this Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Local Live Transcription transcribes your voice during calls. Audio is never saved and never leaves this Mac.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Local Live Transcription uses on-device speech recognition. Nothing is sent anywhere.</string>
 </dict>
 </plist>
