@@ -76,7 +76,8 @@ appears in transcripts, the system-audio permission is the one that is missing.
 ## Use
 
 1. Launch the app. A waveform-in-a-circle icon appears in the menu bar:
-   outlined while idle, **filled while a call is being transcribed**.
+   outlined while idle, **filled while a call is being transcribed**, struck
+   through while transcription is stopped.
 2. Open **Settings…** from the menu and choose the transcripts folder. (Until
    you choose one, transcripts go to the app's own container, shown in
    Settings.) Pick the language there too. If its speech model is not on your
@@ -89,6 +90,16 @@ appears in transcripts, the system-audio permission is the one that is missing.
    the list of past calls from the transcripts folder. Renaming a call keeps
    the date and time at the front of the file name
    (`2026-12-17_14-03-22 Weekly sync.md`).
+
+Two controls sit in the menu and in the window's toolbar:
+
+- **Mute Me** stops transcribing your side. The microphone is released
+  completely and only **Others** is written. It can be switched during a call
+  and is remembered.
+- **Stop Transcription** ends the current call's transcript and keeps the app
+  from starting a new one until you choose **Resume Transcription**. The
+  menu-bar icon is struck through while it is stopped. The app always starts
+  switched on after a relaunch.
 
 To check your side before a call, open **Settings… › Microphone test**, pick a
 microphone and press **Test Microphone**. It shows the input level and what it

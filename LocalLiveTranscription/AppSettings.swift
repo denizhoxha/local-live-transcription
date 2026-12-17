@@ -13,16 +13,23 @@ final class AppSettings: ObservableObject {
     didSet { UserDefaults.standard.set(locale, forKey: Keys.locale) }
   }
 
+  /// When on, the microphone is not opened and nothing is transcribed as "Me".
+  @Published var muteMe: Bool {
+    didSet { UserDefaults.standard.set(muteMe, forKey: Keys.muteMe) }
+  }
+
   /// The chosen output folder, or nil while the fallback is in use.
   @Published private(set) var chosenFolder: URL?
 
   private enum Keys {
     static let locale = "locale"
+    static let muteMe = "muteMe"
     static let folderBookmark = "outputFolderBookmark"
   }
 
   init() {
     locale = UserDefaults.standard.string(forKey: Keys.locale) ?? AppSettings.defaultLocale
+    muteMe = UserDefaults.standard.bool(forKey: Keys.muteMe)
     chosenFolder = AppSettings.resolveBookmark()
   }
 

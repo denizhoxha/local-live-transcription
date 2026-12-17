@@ -49,6 +49,12 @@ transcript text). The full path matters in zsh, where `log` is a shell builtin:
 | 1.5 | Repeat 1.2 without speaking and without playing anything. | Starts and stops as before. The log ends with `no file (nothing was said)` and no file is created. |
 | 1.6 | Repeat with a real call app (FaceTime, Zoom, Meet in a browser). | Same start and stop behaviour, with no button pressed. |
 
+| 1.7 | Choose **Mute Me**, then repeat 1.2 and 1.3. | **Others** is transcribed, nothing appears as **Me**, and the log line says `mic muted` with `buffers 0`. |
+| 1.8 | During a call choose **Stop Transcription**. | The call's file is closed at once and the icon is struck through. Opening the microphone again (1.2) starts nothing until **Resume Transcription**. |
+
+1.7 and 1.8 can also be run without clicking, by launching the app with
+`open "$APP" --args -muteMe YES` or `open "$APP" --args -startStopped YES`.
+
 The app's own use of the microphone must not keep it running: 1.4 passing
 proves that, because the app is itself capturing when the helper lets go.
 

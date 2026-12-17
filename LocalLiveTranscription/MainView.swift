@@ -10,6 +10,7 @@ struct MainView: View {
   @ObservedObject var transcriber: Transcriber
   @ObservedObject var library: Library
   @ObservedObject var settings: AppSettings
+  @ObservedObject var model: AppModel
   @State private var selection: Call.ID?
 
   var body: some View {
@@ -70,12 +71,26 @@ struct MainView: View {
       } else {
         VStack(spacing: 10) {
           Image(systemName: "text.bubble").font(.system(size: 40)).foregroundStyle(.tertiary)
-          Text("Pick a call, or wait for one to start").foregroundStyle(.secondary)
+          Text(model.stopped ? "Transcription is stopped"
+               : "Pick a call, or wait for one to start").foregroundStyle(.secondary)
           if let p = transcriber.problem { Warning(text: p).padding(.top, 8) }
         }
       }
     }
     .toolbar {
+      ToolbarItem(placement: .automatic) {
+        Toggle(isOn: $settings.muteMe) {
+          Label("Mute Me", systemImage: settings.muteMe ? "mic.slash.fill" : "mic")
+        }
+        .help(settings.muteMe ? "Your side is not being transcribed" : "Stop transcribing your side")
+      }
+      ToolbarItem(placement: .automatic) {
+        Button { model.stopped.toggle() } label: {
+          Label(model.stopped ? "Resume Transcription" : "Stop Transcription",
+                systemImage: model.stopped ? "play.fill" : "stop.fill")
+        }
+        .help(model.stopped ? "Transcribe calls again" : "Stop transcribing, and do not start again until resumed")
+      }
       ToolbarItem(placement: .automatic) {
         LanguagePicker(settings: settings, disabled: transcriber.state != .idle)
       }

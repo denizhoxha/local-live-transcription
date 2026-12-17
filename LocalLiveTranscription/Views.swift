@@ -258,7 +258,10 @@ struct RecordingBar: View {
 
   @ViewBuilder
   private func channel(_ speaker: Line.Speaker, present: Bool) -> some View {
-    if present {
+    if speaker == .me && transcriber.muteMe {
+      Label("Me muted", systemImage: "mic.slash.fill")
+        .font(.caption2).foregroundStyle(.secondary)
+    } else if present {
       HStack(spacing: 5) {
         LevelMeter(level: transcriber.level[speaker] ?? 0)
         Text(speaker.rawValue).font(.caption2).foregroundStyle(.tertiary)

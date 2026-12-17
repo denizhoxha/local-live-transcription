@@ -24,6 +24,7 @@ final class MicStats: @unchecked Sendable {
   func noteFailed() { lock.lock(); failed += 1; lock.unlock() }
   func noteSent() { lock.lock(); sent += 1; lock.unlock() }
   func reset() { lock.lock(); received = 0; gated = 0; overCall = 0; failed = 0; sent = 0; peak = 0; lock.unlock() }
+  var sentAny: Bool { lock.lock(); defer { lock.unlock() }; return sent > 0 }
   var summary: String {
     lock.lock(); defer { lock.unlock() }
     return "buffers \(received), ignored while call audible \(gated), kept while you spoke over the call \(overCall), conversion failed \(failed), sent to speech \(sent), peak level \(String(format: "%.4f", peak))"
@@ -55,6 +56,21 @@ final class Transcriber: ObservableObject {
   @Published private(set) var micGated = false
   private var lastSound: [Line.Speaker: Date] = [:]
 
+  /// When on, the microphone is released and only "Others" is transcribed.
+  /// Can be switched during a call.
+  @Published var muteMe = false {
+    didSet {
+      guard muteMe != oldValue, state == .active else { return }
+      if muteMe {
+        stopMicrophoneEngine()
+        micDeviceID = nil; micDevice = "muted"
+        draftMe = ""; level[.me] = 0; micGated = false
+      } else {
+        startMicrophoneEngine()
+      }
+    }
+  }
+
   var active: Bool { state == .active || state == .starting }
   var hasMicrophoneChannel: Bool { mic != nil }
   var hasCallChannel: Bool { system != nil }
@@ -70,7 +86,7 @@ final class Transcriber: ObservableObject {
   /// The microphone is open but has delivered nothing audible. Usually the
   /// wrong device: a virtual one, or one that is muted at the hardware.
   var microphoneSilent: Bool {
-    guard state == .active, mic != nil, Date().timeIntervalSince(micStarted) > 15 else { return false }
+    guard state == .active, mic != nil, !muteMe, Date().timeIntervalSince(micStarted) > 15 else { return false }
     return lastSound[.me] == nil
   }
   var microphoneName: String { micDevice }
@@ -248,6 +264,7 @@ final class Transcriber: ObservableObject {
   private func startMicrophoneEngine() {
     stopMicrophoneEngine()
     guard let channel = mic else { return }
+    guard !muteMe else { micDeviceID = nil; micDevice = "muted"; return }
     guard let chosen = Audio.microphone(current: micDeviceID) else { problem = "No microphone found."; return }
 
     // The chosen device first; if it refuses, any other input is better than
@@ -283,7 +300,7 @@ final class Transcriber: ObservableObject {
   }
 
   private func followCallMicrophone() {
-    guard state == .active, mic != nil else { return }
+    guard state == .active, mic != nil, !muteMe else { return }
     guard micDeviceID != nil else { startMicrophoneEngine(); return }   // nothing open yet: keep trying
     let quiet = lastSound[.me].map { Date().timeIntervalSince($0) > 6 }
       ?? (Date().timeIntervalSince(micStarted) > 6)
@@ -484,6 +501,14 @@ final class Transcriber: ObservableObject {
 
     // Ending the input does not by itself end the analysis; the analyzer has
     // to be told to finalize, or the last words never become final.
+    // An analyzer that was never given audio — the microphone muted for the
+    // whole call — has nothing to finalize and would only wait for it.
+    if let m = mic, !stats.sentAny {
+      mic = nil
+      m.input.finish()
+      await m.analyzer.cancelAndFinishNow()
+      m.results.cancel()
+    }
     let channels = [mic, system].compactMap { $0 }
     mic = nil; system = nil
     for c in channels { c.input.finish() }
