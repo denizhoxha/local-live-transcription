@@ -13,6 +13,14 @@ struct SettingsView: View {
 
   var body: some View {
     Form {
+      Section("Starting") {
+        Toggle("Start automatically with calls", isOn: $settings.autoStart)
+        Text(settings.autoStart
+             ? "Transcription starts when any app begins using the microphone and stops when it is released. Start and Stop still work by hand."
+             : "Transcription starts and stops when you press Start and Stop.")
+          .font(.caption).foregroundStyle(.tertiary)
+      }
+
       Section("Transcripts folder") {
         Text(settings.outputFolder.path)
           .textSelection(.enabled)

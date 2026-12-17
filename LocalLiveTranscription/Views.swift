@@ -232,9 +232,9 @@ struct LiveTranscript: View {
 
 // MARK: - Header of the call in progress
 
-/// Acta's bar also had a name field and a Stop button. Here the file is named
-/// by date and time and the call ends when the microphone is released, so the
-/// bar only reports: elapsed time and a level meter per channel.
+/// Acta's bar also had a name field. Here the file is named by date and
+/// time, so the bar reports elapsed time and a level meter per channel, and
+/// carries the Stop button.
 struct RecordingBar: View {
   @ObservedObject var transcriber: Transcriber
 
@@ -251,6 +251,11 @@ struct RecordingBar: View {
       Spacer()
       channel(.others, present: transcriber.hasCallChannel)
       channel(.me, present: transcriber.hasMicrophoneChannel)
+      Button(role: .destructive) { AppModel.shared.stopTranscribing() } label: {
+        Label("Stop", systemImage: "stop.fill")
+      }
+      .disabled(transcriber.state != .active)
+      .keyboardShortcut(".", modifiers: .command)
     }
     .padding(.horizontal, 16).padding(.vertical, 10)
     .background(.bar)

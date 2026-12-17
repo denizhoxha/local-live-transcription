@@ -3,9 +3,9 @@ import SwiftUI
 /// The main window: past calls in the sidebar, and on the right either the
 /// call being transcribed right now or the one picked from the list.
 ///
-/// Derived from Acta's `MainView.swift` (MIT, © 2026 Jose Guzman). Acta's
-/// Record/Stop button and "meeting detected" prompt are gone: transcription
-/// here starts and stops with the microphone, not with a click.
+/// Derived from Acta's `MainView.swift` (MIT, © 2026 Jose Guzman), including
+/// its Record/Stop button at the foot of the sidebar. Acta's "meeting
+/// detected" prompt is replaced by the optional automatic start.
 struct MainView: View {
   @ObservedObject var transcriber: Transcriber
   @ObservedObject var library: Library
@@ -49,6 +49,23 @@ struct MainView: View {
           Text("No calls yet").font(.callout).foregroundStyle(.tertiary).padding()
         }
       }
+      .safeAreaInset(edge: .bottom) {
+        Button { model.toggleTranscribing() } label: {
+          Label(transcriber.active ? "Stop" : "Start",
+                systemImage: transcriber.active ? "stop.fill" : "record.circle")
+            .frame(maxWidth: .infinity)
+        }
+        .controlSize(.large)
+        .buttonStyle(.borderedProminent)
+        .tint(transcriber.active ? .red : .accentColor)
+        .disabled(transcriber.state == .starting || transcriber.state == .stopping)
+        .keyboardShortcut("r", modifiers: [.command, .shift])
+        .padding(10)
+        // The bar needs its own surface. Without it the list scrolls visibly
+        // underneath the button.
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+      }
     } detail: {
       if transcriber.active || transcriber.state == .stopping {
         VStack(spacing: 0) {
@@ -71,8 +88,8 @@ struct MainView: View {
       } else {
         VStack(spacing: 10) {
           Image(systemName: "text.bubble").font(.system(size: 40)).foregroundStyle(.tertiary)
-          Text(model.stopped ? "Transcription is stopped"
-               : "Pick a call, or wait for one to start").foregroundStyle(.secondary)
+          Text(settings.autoStart ? "Pick a call, or wait for one to start"
+               : "Pick a call, or press Start").foregroundStyle(.secondary)
           if let p = transcriber.problem { Warning(text: p).padding(.top, 8) }
         }
       }
@@ -85,11 +102,11 @@ struct MainView: View {
         .help(settings.muteMe ? "Your side is not being transcribed" : "Stop transcribing your side")
       }
       ToolbarItem(placement: .automatic) {
-        Button { model.stopped.toggle() } label: {
-          Label(model.stopped ? "Resume Transcription" : "Stop Transcription",
-                systemImage: model.stopped ? "play.fill" : "stop.fill")
+        Toggle(isOn: $settings.autoStart) {
+          Label("Start Automatically", systemImage: "phone.arrow.down.left")
         }
-        .help(model.stopped ? "Transcribe calls again" : "Stop transcribing, and do not start again until resumed")
+        .help(settings.autoStart ? "Transcription starts when an app uses the microphone"
+              : "Start by itself when an app uses the microphone")
       }
       ToolbarItem(placement: .automatic) {
         LanguagePicker(settings: settings, disabled: transcriber.state != .idle)

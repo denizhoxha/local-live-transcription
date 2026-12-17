@@ -4,8 +4,9 @@ import Speech
 import os
 import Combine
 
-/// Ties the pieces together: when another app takes the microphone, transcribe;
-/// when it lets go, stop and close the file. There is no record button.
+/// Ties the pieces together. Transcription is started and stopped by hand;
+/// as an option it also starts by itself when another app takes the
+/// microphone and stops when that app lets go.
 @MainActor
 final class AppModel: ObservableObject {
   static let shared = AppModel()
@@ -15,51 +16,83 @@ final class AppModel: ObservableObject {
   let transcriber = Transcriber()
   lazy var library = Library(settings: settings)
 
-  /// Transcription switched off by hand: the current call is stopped and no
-  /// new one starts until it is switched back on. Not remembered across
-  /// launches, so the app never stays off by accident.
-  /// `-startStopped YES` on the command line launches it switched off; the
+  /// The user pressed Start. Stays on until they press Stop: a transcript
+  /// started by hand is not ended by the microphone being released.
+  /// `-startNow YES` on the command line launches it already started; the
   /// test plan uses that.
-  @Published var stopped = UserDefaults.standard.bool(forKey: "startStopped") {
-    didSet {
-      guard stopped != oldValue else { return }
-      log.notice("\(self.stopped ? "transcription stopped by the user" : "transcription resumed by the user", privacy: .public)")
-      reconcile()
-    }
-  }
+  @Published private(set) var manual = UserDefaults.standard.bool(forKey: "startNow")
+  /// The user pressed Stop during a call that automatic start would pick
+  /// straight back up. Cleared when the microphone is released.
+  private var skipThisCall = false
 
   private var reconciling = false
-  private var muteLink: AnyCancellable?
+  private var links: Set<AnyCancellable> = []
   /// State changes only — never transcript text.
   private let log = Logger(subsystem: "io.github.denizhoxha.LocalLiveTranscription", category: "calls")
 
-  func start() {
-    monitor.onChange = { [weak self] _ in self?.reconcile() }
-    muteLink = settings.$muteMe.sink { [weak self] muted in self?.transcriber.muteMe = muted }
-    monitor.start()
-    Task { await requestPermissions() }
+  private var wanted: Bool {
+    manual || (settings.autoStart && monitor.inUse && !skipThisCall)
   }
 
-  /// Brings the transcriber in line with the microphone. Starting and stopping
-  /// both take a moment, and the microphone can change again meanwhile, so
-  /// this loops until the two agree instead of reacting to single events.
+  func start() {
+    monitor.onChange = { [weak self] inUse in
+      guard let self else { return }
+      if !inUse { self.skipThisCall = false }
+      self.reconcile()
+    }
+    settings.$muteMe.sink { [weak self] muted in self?.transcriber.muteMe = muted }.store(in: &links)
+    settings.$autoStart.dropFirst().sink { [weak self] on in
+      Task { @MainActor in
+        guard let self else { return }
+        // Switching automatic start off mid-call should not cut the call's
+        // transcript short; it carries on as one started by hand.
+        if !on, self.transcriber.active { self.manual = true }
+        self.reconcile()
+      }
+    }.store(in: &links)
+    monitor.start()
+    Task { await requestPermissions() }
+    reconcile()
+  }
+
+  func startTranscribing() {
+    log.notice("start requested by the user")
+    manual = true
+    skipThisCall = false
+    reconcile()
+  }
+
+  func stopTranscribing() {
+    log.notice("stop requested by the user")
+    manual = false
+    if monitor.inUse { skipThisCall = true }
+    reconcile()
+  }
+
+  func toggleTranscribing() {
+    if transcriber.active { stopTranscribing() } else { startTranscribing() }
+  }
+
+  /// Brings the transcriber in line with what is wanted. Starting and stopping
+  /// both take a moment, and things can change again meanwhile, so this loops
+  /// until the two agree instead of reacting to single events.
   func reconcile() {
     guard !reconciling else { return }
     reconciling = true
     Task {
       defer { reconciling = false }
       while true {
-        let wanted = monitor.inUse && !stopped
         if wanted, transcriber.state == .idle {
-          log.notice("microphone in use by another app: starting")
+          log.notice("\(self.manual ? "started by the user" : "microphone in use by another app", privacy: .public): starting")
           await transcriber.start(locale: settings.locale, folder: settings.outputFolder)
           guard transcriber.state == .active else {
             log.error("start failed: \(self.transcriber.problem ?? "unknown", privacy: .public)")
+            manual = false
             return
           }
           log.notice("transcribing")
         } else if !wanted, transcriber.state == .active {
-          log.notice("\(self.stopped ? "stopped by the user" : "microphone released", privacy: .public): stopping")
+          log.notice("\(self.monitor.inUse || !self.settings.autoStart ? "stopped by the user" : "microphone released", privacy: .public): stopping")
           await transcriber.stop()
           let me = transcriber.lines.filter { $0.speaker == .me }.count
           let others = transcriber.lines.count - me
@@ -108,12 +141,9 @@ struct LocalLiveTranscriptionApp: App {
     MenuBarExtra {
       MenuContent(transcriber: transcriber, settings: settings, model: model)
     } label: {
-      // Filled while a call is being transcribed, outlined while waiting,
-      // struck through while transcription is switched off.
-      Image(systemName: model.stopped ? "waveform.slash"
-            : transcriber.active ? "waveform.circle.fill" : "waveform.circle")
-        .accessibilityLabel(model.stopped ? "Transcription stopped"
-                            : transcriber.active ? "Transcribing" : "Not transcribing")
+      // Filled while transcribing, outlined otherwise.
+      Image(systemName: transcriber.active ? "waveform.circle.fill" : "waveform.circle")
+        .accessibilityLabel(transcriber.active ? "Transcribing" : "Not transcribing")
     }
 
     Window("Local Live Transcription", id: "main") {
@@ -137,15 +167,17 @@ struct MenuContent: View {
 
   var body: some View {
     switch transcriber.state {
-    case .idle: Text(model.stopped ? "Transcription is stopped" : "Waiting for a call")
+    case .idle: Text(settings.autoStart ? "Waiting for a call" : "Not transcribing")
     case .starting: Text("Starting…")
     case .active: Text("Transcribing")
     case .stopping: Text("Saving…")
     }
     if let problem = transcriber.problem { Text(problem) }
     Divider()
-    Button(model.stopped ? "Resume Transcription" : "Stop Transcription") { model.stopped.toggle() }
+    Button(transcriber.active ? "Stop Transcription" : "Start Transcription") { model.toggleTranscribing() }
+      .disabled(transcriber.state == .starting || transcriber.state == .stopping)
     Toggle("Mute Me", isOn: $settings.muteMe)
+    Toggle("Start Automatically with Calls", isOn: $settings.autoStart)
     Divider()
     Button("Open Transcripts Window") { show("main") }
     Button("Open Transcripts Folder") { NSWorkspace.shared.open(settings.outputFolder) }

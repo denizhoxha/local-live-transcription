@@ -1,11 +1,12 @@
 # Local Live Transcription
 
-A macOS menu-bar app that transcribes your calls automatically, entirely on
-your Mac.
+A macOS menu-bar app that transcribes your calls live, entirely on your Mac.
 
-- **Starts by itself.** When any other app starts using the microphone, it
-  begins transcribing. When the microphone is released, it stops and closes the
-  file. There is no record button.
+- **Start and Stop by hand**, from the menu-bar icon or the window. That is
+  the default.
+- **Or let it start by itself.** With "Start automatically with calls" turned
+  on, it begins transcribing when any other app starts using the microphone
+  and stops when the microphone is released.
 - **Both sides of the call.** Your microphone is labelled **Me**; everything
   the Mac plays is labelled **Others**. Works with any call app.
 - **No audio is kept.** Audio exists only as in-memory buffers on its way to
@@ -76,30 +77,30 @@ appears in transcripts, the system-audio permission is the one that is missing.
 ## Use
 
 1. Launch the app. A waveform-in-a-circle icon appears in the menu bar:
-   outlined while idle, **filled while a call is being transcribed**, struck
-   through while transcription is stopped.
+   outlined while idle, **filled while transcribing**.
 2. Open **Settings…** from the menu and choose the transcripts folder. (Until
    you choose one, transcripts go to the app's own container, shown in
    Settings.) Pick the language there too. If its speech model is not on your
    Mac, press **Download**: macOS fetches it from Apple once. That download is
    performed by the system and is the only network activity the app can cause.
-3. Join a call in any app. Transcription starts within about a second of the
-   call app opening the microphone, and stops about three seconds after it
-   releases it.
+3. Join a call in any app and choose **Start Transcription** from the menu
+   (or **Start** in the window, ⇧⌘R). Choose **Stop Transcription** when the
+   call is over; that closes the file. A transcript you started by hand runs
+   until you stop it.
+
+   To have this happen without a click, turn on **Start Automatically with
+   Calls** in the menu or in Settings. Transcription then starts within about
+   a second of a call app opening the microphone, and stops about three
+   seconds after it releases it. Start and Stop still work by hand: Stop ends
+   the current call's transcript, and the next call starts a new one.
 4. **Open Transcripts Window** shows the call in progress as it is spoken, and
    the list of past calls from the transcripts folder. Renaming a call keeps
    the date and time at the front of the file name
    (`2026-12-17_14-03-22 Weekly sync.md`).
 
-Two controls sit in the menu and in the window's toolbar:
-
-- **Mute Me** stops transcribing your side. The microphone is released
-  completely and only **Others** is written. It can be switched during a call
-  and is remembered.
-- **Stop Transcription** ends the current call's transcript and keeps the app
-  from starting a new one until you choose **Resume Transcription**. The
-  menu-bar icon is struck through while it is stopped. The app always starts
-  switched on after a relaunch.
+**Mute Me**, in the menu and the window's toolbar, stops transcribing your
+side. The microphone is released completely and only **Others** is written. It
+can be switched during a call and is remembered.
 
 To check your side before a call, open **Settings… › Microphone test**, pick a
 microphone and press **Test Microphone**. It shows the input level and what it
@@ -111,10 +112,9 @@ so and names it.
 
 Things worth knowing:
 
-- Anything that opens a microphone counts as a "call": a meeting app, a browser
-  tab, Voice Memos, dictation.
-- If a call app keeps the microphone open while you are muted, transcription
-  carries on, which is what you want during a call.
+- With automatic start, anything that opens a microphone counts as a "call":
+  a meeting app, a browser tab, Voice Memos, dictation. If a call app keeps
+  the microphone open while you are muted there, transcription carries on.
 - A file is only created once something has been said, so a microphone that is
   opened and closed in silence leaves nothing behind.
 - When the call plays through the Mac's own loudspeakers, the microphone hears
@@ -137,11 +137,11 @@ Things worth knowing:
 | `TranscriptWriter.swift` | Appends each final line to the call's Markdown file. |
 | `Library.swift` | Lists the Markdown files in the transcripts folder and reads them back. |
 | `MainView.swift`, `Views.swift` | The window: sidebar of calls, live transcript, stored call. |
-| `LocalLiveTranscriptionApp.swift` | Menu-bar item and the start/stop logic. |
+| `LocalLiveTranscriptionApp.swift` | Menu-bar item and the start/stop logic, manual and automatic. |
 
 ## Test plan
 
-See [TESTPLAN.md](TESTPLAN.md) for how to verify auto-start, that no audio file
+See [TESTPLAN.md](TESTPLAN.md) for how to verify starting and stopping, that no audio file
 is ever created, and that no network connection is made.
 
 ## Credits and licence
@@ -149,7 +149,7 @@ is ever created, and that no network connection is made.
 This is a fork of [Acta](https://github.com/joseguzmann/acta) by Jose Guzman,
 used under the MIT licence. The system-audio tap, the CoreAudio device helpers,
 the echo handling, the transcription pipeline and the main window with its
-library come from Acta. This fork removes Acta's Record button, browser-tab
+library come from Acta. This fork removes Acta's browser-tab
 detection, MCP server and corrections dictionary, and adds automatic start and stop, the folder setting,
 the Me/Others output format, sandboxing and the Xcode project.
 

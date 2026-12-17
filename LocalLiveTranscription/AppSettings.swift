@@ -18,18 +18,27 @@ final class AppSettings: ObservableObject {
     didSet { UserDefaults.standard.set(muteMe, forKey: Keys.muteMe) }
   }
 
+  /// Off by default: transcription is started by hand. When on, it also
+  /// starts when another app begins using the microphone and stops when the
+  /// microphone is released.
+  @Published var autoStart: Bool {
+    didSet { UserDefaults.standard.set(autoStart, forKey: Keys.autoStart) }
+  }
+
   /// The chosen output folder, or nil while the fallback is in use.
   @Published private(set) var chosenFolder: URL?
 
   private enum Keys {
     static let locale = "locale"
     static let muteMe = "muteMe"
+    static let autoStart = "autoStart"
     static let folderBookmark = "outputFolderBookmark"
   }
 
   init() {
     locale = UserDefaults.standard.string(forKey: Keys.locale) ?? AppSettings.defaultLocale
     muteMe = UserDefaults.standard.bool(forKey: Keys.muteMe)
+    autoStart = UserDefaults.standard.bool(forKey: Keys.autoStart)
     chosenFolder = AppSettings.resolveBookmark()
   }
 

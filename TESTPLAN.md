@@ -1,7 +1,7 @@
 # Test plan
 
-Covers the three properties that matter most: it starts and stops by itself
-(requirement 1), it never writes audio to disk (requirement 3), and it never
+Covers the three properties that matter most: it starts and stops correctly,
+by hand and automatically (requirement 1), it never writes audio to disk (requirement 3), and it never
 uses the network (requirement 7).
 
 Setup for all tests: build and launch the app, grant the three permissions,
@@ -31,7 +31,22 @@ that says which microphone was used and where the audio went (numbers only):
 /usr/bin/log show --last 1h --info --predicate 'subsystem == "io.github.denizhoxha.LocalLiveTranscription"' --style compact
 ```
 
-## 1. Auto-start and auto-stop
+## 1. Starting and stopping
+
+### By hand (the default)
+
+| # | Step | Expected |
+|---|---|---|
+| 1.a | Fresh install, automatic start off. Run `swift Tests/hold-mic.swift 10`. | Nothing starts. The log stays empty and the icon stays outlined. |
+| 1.b | Choose **Start Transcription**, then `say "hello from the call"`. | The log shows `started by the user: starting` then `transcribing`; the icon becomes filled; the sentence appears as **Others**. No other app needs to be using the microphone. |
+| 1.c | Choose **Stop Transcription**. | The log shows `stopping` then `stopped: …`; the file is closed; the icon goes back to outlined. |
+
+1.b can also be run without clicking: `open "$APP" --args -startNow YES`.
+
+### Automatically
+
+Turn on **Start Automatically with Calls** first (or launch with
+`open "$APP" --args -autoStart YES`).
 
 Watch the app's state log in one terminal (it logs state changes only, never
 transcript text). The full path matters in zsh, where `log` is a shell builtin:
@@ -50,10 +65,10 @@ transcript text). The full path matters in zsh, where `log` is a shell builtin:
 | 1.6 | Repeat with a real call app (FaceTime, Zoom, Meet in a browser). | Same start and stop behaviour, with no button pressed. |
 
 | 1.7 | Choose **Mute Me**, then repeat 1.2 and 1.3. | **Others** is transcribed, nothing appears as **Me**, and the log line says `mic muted` with `buffers 0`. |
-| 1.8 | During a call choose **Stop Transcription**. | The call's file is closed at once and the icon is struck through. Opening the microphone again (1.2) starts nothing until **Resume Transcription**. |
+| 1.8 | During an automatically started call choose **Stop Transcription**. | The call's file is closed at once. It does not start again while the same app still holds the microphone; the next call starts a new transcript. |
 
-1.7 and 1.8 can also be run without clicking, by launching the app with
-`open "$APP" --args -muteMe YES` or `open "$APP" --args -startStopped YES`.
+1.7 can also be run without clicking, by launching the app with
+`open "$APP" --args -autoStart YES -muteMe YES`.
 
 The app's own use of the microphone must not keep it running: 1.4 passing
 proves that, because the app is itself capturing when the helper lets go.
