@@ -28,7 +28,32 @@ final class Transcriber: ObservableObject {
   @Published private(set) var draftMe = ""
   @Published private(set) var draftOthers = ""
 
+  /// Signal level per channel, 0…1, for the meters. A channel that is open
+  /// but silent shows up immediately instead of being discovered once the
+  /// transcript is already wrong.
+  @Published private(set) var level: [Line.Speaker: Float] = [:]
+  /// Whether the microphone is being ignored right now because the call is
+  /// audible through the loudspeakers.
+  @Published private(set) var micGated = false
+  private var lastSound: [Line.Speaker: Date] = [:]
+
   var active: Bool { state == .active || state == .starting }
+  var hasMicrophoneChannel: Bool { mic != nil }
+  var hasCallChannel: Bool { system != nil }
+
+  /// Only warns when the call channel never received anything at all. Audio
+  /// stopping is normal — calls have silences.
+  var callChannelSilent: Bool {
+    guard state == .active, system != nil, let started = startedAt,
+          Date().timeIntervalSince(started) > 20 else { return false }
+    return lastSound[.others] == nil
+  }
+
+  var elapsed: String {
+    guard let started = startedAt else { return "00:00" }
+    let s = Int(Date().timeIntervalSince(started))
+    return String(format: "%02d:%02d", s / 60, s % 60)
+  }
 
   /// One source of audio and the analyzer listening to it.
   private struct Channel {
@@ -88,6 +113,7 @@ final class Transcriber: ObservableObject {
     lines = []
     draftMe = ""; draftOthers = ""
     lastFile = nil
+    level = [:]; lastSound = [:]; micGated = false
     await echo.clear()
     gate.reset()
 
@@ -95,6 +121,13 @@ final class Transcriber: ObservableObject {
       problem = "The \(locale) speech model is not installed. Download it in Settings."
       state = .idle
       return
+    }
+
+    // The speech framework wants a language's model reserved for the app
+    // before a module uses it; skipping this is logged as a future error.
+    // Reserving an installed model is a local operation.
+    if !(await AssetInventory.reservedLocales).contains(where: { $0.identifier(.bcp47) == locale }) {
+      _ = try? await AssetInventory.reserve(locale: Locale(identifier: locale))
     }
 
     let now = Date()
@@ -144,13 +177,30 @@ final class Transcriber: ObservableObject {
 
   /// Also called again when the audio hardware changes mid-call — AirPods
   /// connecting, a headset being unplugged — which stops a running engine.
+  /// Hands levels from the audio threads to the main actor.
+  private var meter: @Sendable (Line.Speaker, Float) -> Void {
+    { [weak self] speaker, rms in
+      Task { @MainActor in self?.record(level: rms, for: speaker) }
+    }
+  }
+
+  private func record(level rms: Float, for speaker: Line.Speaker) {
+    guard state == .active || state == .starting else { return }
+    // The system tap runs much quieter than the microphone, so the meters
+    // would not be comparable on a single scale.
+    level[speaker] = min(1, rms * (speaker == .others ? 90 : 12))
+    if rms > (speaker == .others ? 0.0004 : 0.004) { lastSound[speaker] = Date() }
+    if speaker == .others { micGated = gating && gate.callIsTalking }
+  }
+
   private func startMicrophoneEngine() {
     stopMicrophoneEngine()
     guard let channel = mic else { return }
     guard let device = Audio.microphone() else { problem = "No microphone found."; return }
     do {
       let engine = try Transcriber.microphoneEngine(device: device.id, target: channel.format,
-                                                    input: channel.input, gate: gate, gating: gating)
+                                                    input: channel.input, gate: gate, gating: gating,
+                                                    meter: meter)
       self.engine = engine
       engineObserver = NotificationCenter.default.addObserver(
         forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
@@ -182,7 +232,8 @@ final class Transcriber: ObservableObject {
   /// thread and must not be mistaken for main-actor code.
   private nonisolated static func microphoneEngine(
     device: AudioDeviceID, target: AVAudioFormat,
-    input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate, gating: Bool
+    input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate, gating: Bool,
+    meter: @escaping @Sendable (Line.Speaker, Float) -> Void
   ) throws -> AVAudioEngine {
     let engine = AVAudioEngine()
     guard let unit = engine.inputNode.audioUnit else { throw CaptureError("no audio unit") }
@@ -208,6 +259,7 @@ final class Transcriber: ObservableObject {
             let destination = voice.floatChannelData?[0] else { return }
       voice.frameLength = buffer.frameLength
       memcpy(destination, source, Int(buffer.frameLength) * MemoryLayout<Float>.size)
+      meter(.me, rms(voice))
 
       // On loudspeakers the call is in this signal too. Rather than transcribe
       // it twice and sort it out afterwards, the microphone is simply not
@@ -251,15 +303,19 @@ final class Transcriber: ObservableObject {
   }
 
   private func startSystemTap(_ channel: Channel) -> Bool {
-    tap.start(Transcriber.systemHandler(target: channel.format, input: channel.input, gate: gate))
+    tap.start(Transcriber.systemHandler(target: channel.format, input: channel.input, gate: gate,
+                                        meter: meter))
   }
 
   private nonisolated static func systemHandler(
-    target: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate
+    target: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate,
+    meter: @escaping @Sendable (Line.Speaker, Float) -> Void
   ) -> (AVAudioPCMBuffer) -> Void {
     var converter: AVAudioConverter?
     return { buffer in
-      gate.noteCallLevel(rms(buffer))
+      let level = rms(buffer)
+      meter(.others, level)
+      gate.noteCallLevel(level)
       if converter?.inputFormat != buffer.format {
         converter = AVAudioConverter(from: buffer.format, to: target)
       }
@@ -374,6 +430,7 @@ final class Transcriber: ObservableObject {
     lastFile = writer?.fileURL
     writer = nil
     draftMe = ""; draftOthers = ""
+    level = [:]; micGated = false
     startedAt = nil
     state = .idle
   }

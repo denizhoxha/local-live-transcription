@@ -51,6 +51,10 @@ final class AppSettings: ObservableObject {
                                            includingResourceValuesForKeys: nil, relativeTo: nil)
     else { return }
     UserDefaults.standard.set(data, forKey: Keys.folderBookmark)
+    chosenFolder?.stopAccessingSecurityScopedResource()
+    // Access stays open for as long as the folder is the chosen one: the
+    // library reads it at any time, not only while a call is being written.
+    _ = url.startAccessingSecurityScopedResource()
     chosenFolder = url
   }
 
@@ -59,8 +63,8 @@ final class AppSettings: ObservableObject {
     var stale = false
     guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
                              relativeTo: nil, bookmarkDataIsStale: &stale) else { return nil }
-    if stale, url.startAccessingSecurityScopedResource() {
-      defer { url.stopAccessingSecurityScopedResource() }
+    guard url.startAccessingSecurityScopedResource() else { return nil }
+    if stale {
       if let fresh = try? url.bookmarkData(options: .withSecurityScope,
                                            includingResourceValuesForKeys: nil, relativeTo: nil) {
         UserDefaults.standard.set(fresh, forKey: Keys.folderBookmark)

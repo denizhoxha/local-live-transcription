@@ -24,3 +24,19 @@ struct Line: Identifiable, Hashable {
     return f
   }()
 }
+
+/// A stored call: a Markdown file anyone can read.
+struct Call: Identifiable, Hashable {
+  let id: String            // the file name, without extension
+  var name: String          // optional, added by renaming
+  var date: Date
+  var url: URL
+
+  var title: String { name.isEmpty ? "Call" : name }
+
+  var readableDate: String {
+    let f = DateFormatter()
+    f.dateFormat = "MMMM d, HH:mm"
+    return f.string(from: date)
+  }
+}

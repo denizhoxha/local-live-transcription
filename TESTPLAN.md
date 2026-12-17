@@ -28,7 +28,7 @@ transcript text). The full path matters in zsh, where `log` is a shell builtin:
 | # | Step | Expected |
 |---|---|---|
 | 1.1 | App idle, no app using the microphone. | Menu-bar icon is outlined. Menu says "Waiting for a call". |
-| 1.2 | In a second terminal run `swift Tests/hold-mic.swift 20` (stands in for a call app; the terminal needs Microphone permission). Speak a sentence. | Within about 1 s the log shows `starting` then `transcribing`, and the icon becomes filled. The spoken sentence appears in the Live Transcript window as **Me**. |
+| 1.2 | In a second terminal run `swift Tests/hold-mic.swift 20` (stands in for a call app; the terminal needs Microphone permission). Speak a sentence. | Within about 1 s the log shows `starting` then `transcribing`, and the icon becomes filled. The spoken sentence appears in the app's window as **Me**. |
 | 1.3 | While 1.2 is running, play speech through the Mac: `say "this is the other side of the call"`. | The sentence appears as **Others**. |
 | 1.4 | Wait for the helper to print `released`. | About 3 s later the log shows `stopping` then `stopped: N Me lines, N Others lines, <file>.md`, and the icon goes back to outlined. A new `YYYY-MM-DD_HH-MM-SS.md` is in the transcripts folder with the **Me** and **Others** lines. |
 | 1.5 | Repeat 1.2 without speaking and without playing anything. | Starts and stops as before. The log ends with `no file (nothing was said)` and no file is created. |

@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
   let settings = AppSettings()
   let monitor = MicMonitor()
   let transcriber = Transcriber()
+  lazy var library = Library(settings: settings)
 
   private var reconciling = false
   /// State changes only — never transcript text.
@@ -93,11 +94,11 @@ struct LocalLiveTranscriptionApp: App {
         .accessibilityLabel(transcriber.active ? "Transcribing" : "Not transcribing")
     }
 
-    Window("Live Transcript", id: "transcript") {
-      TranscriptView(transcriber: transcriber)
-        .frame(minWidth: 420, minHeight: 320)
+    Window("Local Live Transcription", id: "main") {
+      MainView(transcriber: transcriber, library: AppModel.shared.library, settings: settings)
+        .frame(minWidth: 820, minHeight: 520)
     }
-    .defaultSize(width: 560, height: 640)
+    .defaultSize(width: 980, height: 640)
 
     Window("Local Live Transcription Settings", id: "settings") {
       SettingsView(settings: settings)
@@ -120,7 +121,7 @@ struct MenuContent: View {
     }
     if let problem = transcriber.problem { Text(problem) }
     Divider()
-    Button("Show Live Transcript") { show("transcript") }
+    Button("Open Transcripts Window") { show("main") }
     Button("Open Transcripts Folder") { NSWorkspace.shared.open(settings.outputFolder) }
     Button("Settings…") { show("settings") }
     Divider()

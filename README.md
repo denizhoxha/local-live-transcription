@@ -13,7 +13,10 @@ your Mac.
   included.
 - **Apple's on-device speech recognition** (`SpeechAnalyzer` with
   `SpeechTranscriber`). English by default; the language is a setting.
-- **Live transcript window** that shows the text as it is spoken.
+- **Live transcript window** that shows the text as it is spoken: others on
+  the left, you on the right, with a level meter per channel.
+- **Library of past calls** in the same window. Pick one to read it, rename
+  it, copy it as plain text, show it in Finder or move it to the Trash.
 - **One Markdown file per call**, in a folder you choose, named by date and
   time (`2026-12-17_14-03-22.md`). Text only.
 - **Fully local and free.** No network access, no analytics, no accounts, no
@@ -82,7 +85,10 @@ appears in transcripts, the system-audio permission is the one that is missing.
 3. Join a call in any app. Transcription starts within about a second of the
    call app opening the microphone, and stops about three seconds after it
    releases it.
-4. **Show Live Transcript** opens the window with the text as it is spoken.
+4. **Open Transcripts Window** shows the call in progress as it is spoken, and
+   the list of past calls from the transcripts folder. Renaming a call keeps
+   the date and time at the front of the file name
+   (`2026-12-17_14-03-22 Weekly sync.md`).
 
 Things worth knowing:
 
@@ -105,6 +111,8 @@ Things worth knowing:
 | `SystemTap.swift` | System audio through a CoreAudio process tap. |
 | `Transcriber.swift` | Microphone capture, two `SpeechAnalyzer` pipelines, echo handling. |
 | `TranscriptWriter.swift` | Appends each final line to the call's Markdown file. |
+| `Library.swift` | Lists the Markdown files in the transcripts folder and reads them back. |
+| `MainView.swift`, `Views.swift` | The window: sidebar of calls, live transcript, stored call. |
 | `LocalLiveTranscriptionApp.swift` | Menu-bar item and the start/stop logic. |
 
 ## Test plan
@@ -116,9 +124,9 @@ is ever created, and that no network connection is made.
 
 This is a fork of [Acta](https://github.com/joseguzmann/acta) by Jose Guzman,
 used under the MIT licence. The system-audio tap, the CoreAudio device helpers,
-the echo handling and the transcription pipeline come from Acta. This fork
-removes Acta's meeting library, browser-tab detection, MCP server and
-corrections dictionary, and adds automatic start and stop, the folder setting,
+the echo handling, the transcription pipeline and the main window with its
+library come from Acta. This fork removes Acta's Record button, browser-tab
+detection, MCP server and corrections dictionary, and adds automatic start and stop, the folder setting,
 the Me/Others output format, sandboxing and the Xcode project.
 
 MIT, see [LICENSE](LICENSE).
