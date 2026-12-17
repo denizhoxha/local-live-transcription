@@ -55,6 +55,8 @@ struct MainView: View {
           if let p = transcriber.problem { Warning(text: p) }
           else if transcriber.state == .active, !transcriber.hasCallChannel {
             Warning(text: "No call channel: only your side is being transcribed.")
+          } else if transcriber.microphoneSilent {
+            Warning(text: "No sound from the microphone \(transcriber.microphoneName). Your side is not being transcribed.")
           } else if transcriber.callChannelSilent {
             Warning(text: "No audio is coming from the call. Check the System Audio Recording Only permission.")
           }

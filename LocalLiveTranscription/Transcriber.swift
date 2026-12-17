@@ -12,6 +12,23 @@ import Combine
 /// Nothing in this file, or anywhere else in the app, opens an audio file.
 ///
 /// Derived from Acta's `Recorder.swift` (MIT, © 2026 Jose Guzman).
+/// Counts what happens to microphone audio, so "my voice is missing" can be
+/// traced to a stage. Numbers only; never audio or text.
+final class MicStats: @unchecked Sendable {
+  private let lock = NSLock()
+  private var received = 0, gated = 0, failed = 0, sent = 0
+  private var peak: Float = 0
+  func note(rms: Float) { lock.lock(); received += 1; peak = max(peak, rms); lock.unlock() }
+  func noteGated() { lock.lock(); gated += 1; lock.unlock() }
+  func noteFailed() { lock.lock(); failed += 1; lock.unlock() }
+  func noteSent() { lock.lock(); sent += 1; lock.unlock() }
+  func reset() { lock.lock(); received = 0; gated = 0; failed = 0; sent = 0; peak = 0; lock.unlock() }
+  var summary: String {
+    lock.lock(); defer { lock.unlock() }
+    return "buffers \(received), ignored while call audible \(gated), conversion failed \(failed), sent to speech \(sent), peak level \(String(format: "%.4f", peak))"
+  }
+}
+
 @MainActor
 final class Transcriber: ObservableObject {
 
@@ -49,6 +66,14 @@ final class Transcriber: ObservableObject {
     return lastSound[.others] == nil
   }
 
+  /// The microphone is open but has delivered nothing audible. Usually the
+  /// wrong device: a virtual one, or one that is muted at the hardware.
+  var microphoneSilent: Bool {
+    guard state == .active, mic != nil, Date().timeIntervalSince(micStarted) > 15 else { return false }
+    return lastSound[.me] == nil
+  }
+  var microphoneName: String { micDevice }
+
   var elapsed: String {
     guard let started = startedAt else { return "00:00" }
     let s = Int(Date().timeIntervalSince(started))
@@ -74,6 +99,18 @@ final class Transcriber: ObservableObject {
   private let tap = SystemTap()
   private let gate = EchoGate()
   private let echo = EchoFilter()
+  private let stats = MicStats()
+  private var micDevice = "none"
+  private var micDeviceID: AudioDeviceID?
+  private var micStarted = Date()
+  private var follow: Timer?
+  private var meDrafts = 0, meFinals = 0, meDroppedAsEcho = 0
+
+  /// One line describing what the microphone path did during the last call.
+  var micDiagnostics: String {
+    "mic \(micDevice), echo handling \(gating ? "on (loudspeakers)" : "off (headphones)"); "
+      + stats.summary + "; results: drafts \(meDrafts), final \(meFinals), dropped as echo \(meDroppedAsEcho)"
+  }
 
   /// How long a microphone phrase waits before it counts as real. The wait
   /// lets the echo filter compare it against the call: speaker echo is
@@ -114,7 +151,13 @@ final class Transcriber: ObservableObject {
     draftMe = ""; draftOthers = ""
     lastFile = nil
     level = [:]; lastSound = [:]; micGated = false
+    stats.reset(); micDevice = "none"; micDeviceID = nil; meDrafts = 0; meFinals = 0; meDroppedAsEcho = 0
     await echo.clear()
+    // The gate already keeps the loudspeakers out of the microphone. With it
+    // in place only a literal repeat of the call counts as echo: the looser
+    // word-overlap test also matches ordinary conversation, where both sides
+    // use the same words, and silently drops what the user said.
+    await echo.setBackstopOnly(true)
     gate.reset()
 
     guard await Transcriber.installedLocales().contains(locale) else {
@@ -141,7 +184,15 @@ final class Transcriber: ObservableObject {
     await openMicrophoneChannel(locale)
     await openSystemChannel(locale)
 
+    // The call app can open one microphone and settle on another a moment
+    // later, or change it mid-call. If ours has gone quiet while a different
+    // input device is in use, move to that one.
+    follow = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+      Task { @MainActor in self?.followCallMicrophone() }
+    }
+
     guard mic != nil || system != nil else {
+      follow?.invalidate(); follow = nil
       writer = nil; startedAt = nil
       state = .idle
       return
@@ -196,12 +247,16 @@ final class Transcriber: ObservableObject {
   private func startMicrophoneEngine() {
     stopMicrophoneEngine()
     guard let channel = mic else { return }
-    guard let device = Audio.microphone() else { problem = "No microphone found."; return }
+    guard let device = Audio.microphone(current: micDeviceID) else { problem = "No microphone found."; return }
+    micDeviceID = device.id
+    micStarted = Date()
+    lastSound[.me] = nil
     do {
       let engine = try Transcriber.microphoneEngine(device: device.id, target: channel.format,
                                                     input: channel.input, gate: gate, gating: gating,
-                                                    meter: meter)
+                                                    meter: meter, stats: stats)
       self.engine = engine
+      micDevice = "\"\(device.name)\""
       engineObserver = NotificationCenter.default.addObserver(
         forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
       ) { [weak self] _ in
@@ -214,6 +269,14 @@ final class Transcriber: ObservableObject {
     } catch {
       problem = "Microphone (\(device.name)) did not start: \(error.localizedDescription)"
     }
+  }
+
+  private func followCallMicrophone() {
+    guard state == .active, mic != nil else { return }
+    let quiet = lastSound[.me].map { Date().timeIntervalSince($0) > 6 }
+      ?? (Date().timeIntervalSince(micStarted) > 6)
+    guard quiet, let better = Audio.microphone(current: micDeviceID), better.id != micDeviceID else { return }
+    startMicrophoneEngine()
   }
 
   private func stopMicrophoneEngine() {
@@ -233,7 +296,7 @@ final class Transcriber: ObservableObject {
   private nonisolated static func microphoneEngine(
     device: AudioDeviceID, target: AVAudioFormat,
     input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate, gating: Bool,
-    meter: @escaping @Sendable (Line.Speaker, Float) -> Void
+    meter: @escaping @Sendable (Line.Speaker, Float) -> Void, stats: MicStats
   ) throws -> AVAudioEngine {
     let engine = AVAudioEngine()
     guard let unit = engine.inputNode.audioUnit else { throw CaptureError("no audio unit") }
@@ -259,14 +322,17 @@ final class Transcriber: ObservableObject {
             let destination = voice.floatChannelData?[0] else { return }
       voice.frameLength = buffer.frameLength
       memcpy(destination, source, Int(buffer.frameLength) * MemoryLayout<Float>.size)
-      meter(.me, rms(voice))
+      let level = rms(voice)
+      meter(.me, level)
+      stats.note(rms: level)
 
       // On loudspeakers the call is in this signal too. Rather than transcribe
       // it twice and sort it out afterwards, the microphone is simply not
       // listened to while the call is audible.
-      if gating, gate.callIsTalking { return }
-      guard let converted = convert(voice, to: target, with: converter) else { return }
+      if gating, gate.callIsTalking { stats.noteGated(); return }
+      guard let converted = convert(voice, to: target, with: converter) else { stats.noteFailed(); return }
       input.yield(AnalyzerInput(buffer: converted))
+      stats.noteSent()
     }
     engine.prepare()
     try engine.start()
@@ -356,6 +422,7 @@ final class Transcriber: ObservableObject {
         for try await result in transcriber.results {
           guard let self else { return }
           let text = String(result.text.characters)
+          if speaker == .me { if result.isFinal { self.meFinals += 1 } else { self.meDrafts += 1 } }
           guard result.isFinal else { await self.showDraft(speaker, text); continue }
           await self.showDraft(speaker, "")
           if speaker == .others {
@@ -380,7 +447,8 @@ final class Transcriber: ObservableObject {
     held[id] = Task { [weak self] in
       guard let self else { return }
       try? await Task.sleep(nanoseconds: self.holdBack)
-      if !(await self.echo.isEcho(text)) { self.append(.me, text, at: spoken) }
+      if await self.echo.isEcho(text) { self.meDroppedAsEcho += 1 }
+      else { self.append(.me, text, at: spoken) }
       self.held[id] = nil
     }
   }
@@ -408,6 +476,7 @@ final class Transcriber: ObservableObject {
   func stop() async {
     guard state == .active else { return }
     state = .stopping
+    follow?.invalidate(); follow = nil
 
     if let block = outputListener {
       AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject),

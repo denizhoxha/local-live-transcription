@@ -47,6 +47,7 @@ final class AppModel: ObservableObject {
           let me = transcriber.lines.filter { $0.speaker == .me }.count
           let others = transcriber.lines.count - me
           let file = transcriber.lastFile?.lastPathComponent ?? "no file (nothing was said)"
+          log.notice("\(self.transcriber.micDiagnostics, privacy: .public)")
           log.notice("stopped: \(me) Me lines, \(others) Others lines, \(file, privacy: .public)")
         } else {
           return

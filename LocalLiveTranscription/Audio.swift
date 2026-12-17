@@ -103,17 +103,29 @@ enum Audio {
     return all().first { $0.id == id }
   }
 
+  static func isRunning(_ id: AudioDeviceID) -> Bool {
+    var v: UInt32 = 0
+    return property(id, kAudioDevicePropertyDeviceIsRunningSomewhere, kAudioObjectPropertyScopeGlobal, &v) && v != 0
+  }
+
   /// Which microphone to record.
   ///
-  /// Matching on the name was wrong and picked the wrong device the moment an
-  /// iPhone was nearby: "iPhone Microphone" contains "microphone" too, and
-  /// enumerates first. A phone handed over by Continuity is a real input device
-  /// and never the one someone means when they start recording a meeting.
+  /// The one the call is using. Transcription starts because some app opened
+  /// a microphone, and that device is the one the user is talking into; the
+  /// system default may be something else entirely — a virtual device, or a
+  /// microphone the call app was told not to use. Guessing from the default
+  /// recorded pure silence on a Mac whose default input was a virtual device.
   ///
-  /// - the system default, unless it is borrowed or virtual
+  /// - an input device that is running right now, other than `current` (the
+  ///   one this app already holds, which is running because of us)
+  /// - otherwise `current`, if there is one
+  /// - otherwise the system default, unless it is borrowed or virtual
   /// - otherwise the Mac's own microphone, by transport type rather than by name
-  static func microphone() -> Device? {
+  static func microphone(current: AudioDeviceID? = nil) -> Device? {
     let candidates = inputs().filter { !$0.isOurs }
+    let inUse = candidates.filter { $0.id != current && isRunning($0.id) }
+    if let active = inUse.first(where: { !$0.isBorrowed }) ?? inUse.first { return active }
+    if let current, let same = candidates.first(where: { $0.id == current }) { return same }
     if let fallback = defaultInput(), fallback.inputChannels > 0, !fallback.isBorrowed {
       return fallback
     }
