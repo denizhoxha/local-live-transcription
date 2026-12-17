@@ -94,10 +94,10 @@ appears in transcripts, the system-audio permission is the one that is missing.
    What happens when the call ends, that is, about three seconds after the
    call app releases the microphone, is the **When the call ends** setting:
 
-   - **Stop automatically** (the default) closes the transcript.
-   - **Ask me** shows a small window with **Stop Transcription** and **Keep
-     Transcribing**. The transcript keeps running until you answer, and the
-     question goes away by itself if the call comes back.
+   - **Ask me** (the default) shows a small window with **Stop Transcription**
+     and **Keep Transcribing**. The transcript keeps running until you answer,
+     and the question goes away by itself if the call comes back.
+   - **Stop automatically** closes the transcript.
 
    This applies however the transcript was started. If you start one when no
    app is using the microphone, for a video for example, there is no call to

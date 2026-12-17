@@ -28,7 +28,7 @@ final class AppSettings: ObservableObject {
   /// What to do when the call ends, that is, when the other app releases the
   /// microphone while a transcript is running.
   enum EndOfCall: String, CaseIterable, Identifiable {
-    case stop, ask
+    case ask, stop
     var id: String { rawValue }
     var label: String { self == .stop ? "Stop automatically" : "Ask me" }
   }
@@ -52,7 +52,7 @@ final class AppSettings: ObservableObject {
     locale = UserDefaults.standard.string(forKey: Keys.locale) ?? AppSettings.defaultLocale
     muteMe = UserDefaults.standard.bool(forKey: Keys.muteMe)
     autoStart = UserDefaults.standard.bool(forKey: Keys.autoStart)
-    endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .stop
+    endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .ask
     chosenFolder = AppSettings.resolveBookmark()
   }
 
