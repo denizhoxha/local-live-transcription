@@ -16,6 +16,21 @@ APP="build/Build/Products/Debug/Local Live Transcription.app"
 BUNDLE=io.github.denizhoxha.LocalLiveTranscription
 ```
 
+## 0. Microphone
+
+Open **Settings… › Microphone test**, choose the microphone you use for calls,
+press **Test Microphone** and say a sentence.
+
+Expected: the level bar moves, the sentence appears, and the result reads
+"<microphone> works." A silent or virtual device reports "No sound at all".
+
+If a call's **Me** side is ever missing, the app's log has one line per call
+that says which microphone was used and where the audio went (numbers only):
+
+```bash
+/usr/bin/log show --last 1h --info --predicate 'subsystem == "io.github.denizhoxha.LocalLiveTranscription"' --style compact
+```
+
 ## 1. Auto-start and auto-stop
 
 Watch the app's state log in one terminal (it logs state changes only, never

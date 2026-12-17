@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0636605DB8C63E0C9E8AB751 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3328654CDD2D182EB9ED604D /* Views.swift */; };
 		1FC1424844BFEC497D1C0538 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFE034F23349DB09F54E5850 /* Model.swift */; };
+		239B131AE5D0D21214181333 /* MicTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34A49992E502B18B5CA53699 /* MicTest.swift */; };
 		243688D4C68358AF20836A56 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CF295CD980632E1C391B250 /* Audio.swift */; };
 		356C6CB9BF62170639F5F0C3 /* EchoGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C06678F518C08F39838FAA /* EchoGate.swift */; };
 		45CC0299650680A7499DEA52 /* MicMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBA38AD9BBA907883AED63E /* MicMonitor.swift */; };
@@ -20,12 +21,14 @@
 		BAE84278001BD0D2597D5DF3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52D20988B69DED201DFADD15 /* SettingsView.swift */; };
 		D1DD46A36DD43E6A19946D47 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = C81BBB5E58295BD9BD4C145B /* Transcriber.swift */; };
 		DCE90F547A80A1F3A9F88D08 /* SystemTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E63ED0EEA398E33D11190335 /* SystemTap.swift */; };
+		FA2D5F763ACC92B034C27A4C /* MicInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8003789FA818420FCB9E41 /* MicInput.swift */; };
 		FBC07811DC8EA4E2DF5C3D23 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB712D106CDFD9E98AEC99B8 /* Library.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		047C89449FA389D5969A712F /* Echo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Echo.swift; sourceTree = "<group>"; };
 		3328654CDD2D182EB9ED604D /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		34A49992E502B18B5CA53699 /* MicTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicTest.swift; sourceTree = "<group>"; };
 		51F2A158C835C401484516EF /* TranscriptWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptWriter.swift; sourceTree = "<group>"; };
 		52D20988B69DED201DFADD15 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		788D0D6E5EC0673E4B46412D /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
@@ -38,9 +41,10 @@
 		B1AB0DFD2C7CC548AB2E7216 /* LocalLiveTranscriptionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLiveTranscriptionApp.swift; sourceTree = "<group>"; };
 		BB712D106CDFD9E98AEC99B8 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
 		C81BBB5E58295BD9BD4C145B /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
+		DD8003789FA818420FCB9E41 /* MicInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicInput.swift; sourceTree = "<group>"; };
 		E55F8155DBA03EA131204CD4 /* LocalLiveTranscription.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LocalLiveTranscription.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E63ED0EEA398E33D11190335 /* SystemTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemTap.swift; sourceTree = "<group>"; };
-		"TEMP_E5F1A998-953D-49DC-A303-A206ED5095F4" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		"TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -55,7 +59,9 @@
 				BB712D106CDFD9E98AEC99B8 /* Library.swift */,
 				B1AB0DFD2C7CC548AB2E7216 /* LocalLiveTranscriptionApp.swift */,
 				788D0D6E5EC0673E4B46412D /* MainView.swift */,
+				DD8003789FA818420FCB9E41 /* MicInput.swift */,
 				8FBA38AD9BBA907883AED63E /* MicMonitor.swift */,
+				34A49992E502B18B5CA53699 /* MicTest.swift */,
 				AFE034F23349DB09F54E5850 /* Model.swift */,
 				52D20988B69DED201DFADD15 /* SettingsView.swift */,
 				E63ED0EEA398E33D11190335 /* SystemTap.swift */,
@@ -82,10 +88,10 @@
 			);
 			sourceTree = "<group>";
 		};
-		"TEMP_55011075-4163-4ACF-AF66-0975AA036214" /* live-transcript */ = {
+		"TEMP_1C3E5E40-A250-441B-9E70-993BFD71CDE9" /* live-transcript */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_E5F1A998-953D-49DC-A303-A206ED5095F4" /* Config.xcconfig */,
+				"TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */,
 			);
 			path = "live-transcript";
 			sourceTree = "<group>";
@@ -156,7 +162,9 @@
 				FBC07811DC8EA4E2DF5C3D23 /* Library.swift in Sources */,
 				86C8B9DCE1EC8143556BF307 /* LocalLiveTranscriptionApp.swift in Sources */,
 				6B03DBACF594C0539D9D83BB /* MainView.swift in Sources */,
+				FA2D5F763ACC92B034C27A4C /* MicInput.swift in Sources */,
 				45CC0299650680A7499DEA52 /* MicMonitor.swift in Sources */,
+				239B131AE5D0D21214181333 /* MicTest.swift in Sources */,
 				1FC1424844BFEC497D1C0538 /* Model.swift in Sources */,
 				BAE84278001BD0D2597D5DF3 /* SettingsView.swift in Sources */,
 				DCE90F547A80A1F3A9F88D08 /* SystemTap.swift in Sources */,
@@ -219,7 +227,7 @@
 		};
 		9680360CCA2F5D1B45BF8C11 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_E5F1A998-953D-49DC-A303-A206ED5095F4" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -283,7 +291,7 @@
 		};
 		EAA577192CACDD9A41F9D344 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_E5F1A998-953D-49DC-A303-A206ED5095F4" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

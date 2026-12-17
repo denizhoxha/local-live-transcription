@@ -90,8 +90,7 @@ final class Transcriber: ObservableObject {
 
   private var mic: Channel?
   private var system: Channel?
-  private var engine: AVAudioEngine?
-  private var engineObserver: NSObjectProtocol?
+  private let micInput = MicInput()
   private var outputListener: AudioObjectPropertyListenerBlock?
   private var gating = true
   private var writer: TranscriptWriter?
@@ -226,8 +225,9 @@ final class Transcriber: ObservableObject {
     startMicrophoneEngine()
   }
 
-  /// Also called again when the audio hardware changes mid-call — AirPods
-  /// connecting, a headset being unplugged — which stops a running engine.
+  /// Also called again when the microphone has to change mid-call: the device
+  /// switched sample rate, went quiet while another one is in use, or the
+  /// output moved between loudspeakers and headphones.
   /// Hands levels from the audio threads to the main actor.
   private var meter: @Sendable (Line.Speaker, Float) -> Void {
     { [weak self] speaker, rms in
@@ -247,32 +247,43 @@ final class Transcriber: ObservableObject {
   private func startMicrophoneEngine() {
     stopMicrophoneEngine()
     guard let channel = mic else { return }
-    guard let device = Audio.microphone(current: micDeviceID) else { problem = "No microphone found."; return }
-    micDeviceID = device.id
-    micStarted = Date()
-    lastSound[.me] = nil
-    do {
-      let engine = try Transcriber.microphoneEngine(device: device.id, target: channel.format,
-                                                    input: channel.input, gate: gate, gating: gating,
-                                                    meter: meter, stats: stats)
-      self.engine = engine
-      micDevice = "\"\(device.name)\""
-      engineObserver = NotificationCenter.default.addObserver(
-        forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-      ) { [weak self] _ in
-        Task { @MainActor in
-          guard let self, self.state == .active else { return }
-          self.gating = Audio.currentOutput()?.isLoudspeaker ?? true
-          self.startMicrophoneEngine()
+    guard let chosen = Audio.microphone(current: micDeviceID) else { problem = "No microphone found."; return }
+
+    // The chosen device first; if it refuses, any other input is better than
+    // no microphone at all.
+    var failures: [String] = []
+    let others = ([Audio.defaultInput()].compactMap { $0 } + Audio.inputs())
+      .filter { !$0.isOurs && $0.id != chosen.id }
+    var tried = Set<AudioDeviceID>()
+    for device in [chosen] + others where tried.insert(device.id).inserted {
+      do {
+        let handler = try Transcriber.microphoneHandler(
+          sampleRate: Audio.inputSampleRate(device.id), target: channel.format,
+          input: channel.input, gate: gate, gating: gating, meter: meter, stats: stats)
+        try micInput.start(device: device.id, onVoice: handler) { [weak self] in
+          Task { @MainActor in
+            guard let self, self.state == .active else { return }
+            self.startMicrophoneEngine()
+          }
         }
+        micDeviceID = device.id
+        micDevice = "\"\(device.name)\""
+        micStarted = Date()
+        lastSound[.me] = nil
+        if !failures.isEmpty, problem?.hasPrefix("Microphone") == true { problem = nil }
+        return
+      } catch {
+        failures.append("\(device.name): \(error.localizedDescription)")
       }
-    } catch {
-      problem = "Microphone (\(device.name)) did not start: \(error.localizedDescription)"
     }
+    micDeviceID = nil
+    micDevice = "none"
+    problem = "Microphone did not start. " + failures.joined(separator: "; ")
   }
 
   private func followCallMicrophone() {
     guard state == .active, mic != nil else { return }
+    guard micDeviceID != nil else { startMicrophoneEngine(); return }   // nothing open yet: keep trying
     let quiet = lastSound[.me].map { Date().timeIntervalSince($0) > 6 }
       ?? (Date().timeIntervalSince(micStarted) > 6)
     guard quiet, let better = Audio.microphone(current: micDeviceID), better.id != micDeviceID else { return }
@@ -280,10 +291,7 @@ final class Transcriber: ObservableObject {
   }
 
   private func stopMicrophoneEngine() {
-    if let o = engineObserver { NotificationCenter.default.removeObserver(o); engineObserver = nil }
-    engine?.inputNode.removeTap(onBus: 0)
-    engine?.stop()
-    engine = nil
+    micInput.stop()
   }
 
   private struct CaptureError: LocalizedError {
@@ -291,37 +299,20 @@ final class Transcriber: ObservableObject {
     init(_ message: String) { errorDescription = message }
   }
 
-  /// Built off the main actor on purpose: the tap block runs on an audio
-  /// thread and must not be mistaken for main-actor code.
-  private nonisolated static func microphoneEngine(
-    device: AudioDeviceID, target: AVAudioFormat,
+  /// Built off the main actor on purpose: the block runs on an audio thread
+  /// and must not be mistaken for main-actor code.
+  private nonisolated static func microphoneHandler(
+    sampleRate: Double, target: AVAudioFormat,
     input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate, gating: Bool,
     meter: @escaping @Sendable (Line.Speaker, Float) -> Void, stats: MicStats
-  ) throws -> AVAudioEngine {
-    let engine = AVAudioEngine()
-    guard let unit = engine.inputNode.audioUnit else { throw CaptureError("no audio unit") }
-    var d = device
-    let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice,
-                                      kAudioUnitScope_Global, 0, &d,
-                                      UInt32(MemoryLayout<AudioDeviceID>.size))
-    guard status == noErr else { throw CaptureError("could not select the device (\(status))") }
-
-    engine.reset()
-    let inputFormat = engine.inputNode.inputFormat(forBus: 0)
-    guard inputFormat.sampleRate > 0 else { throw CaptureError("invalid input format") }
-
-    // Only the first channel is wanted; some devices hand back several.
-    guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: inputFormat.sampleRate,
+  ) throws -> (AVAudioPCMBuffer) -> Void {
+    guard sampleRate > 0,
+          let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate,
                                    channels: 1, interleaved: false),
           let converter = AVAudioConverter(from: mono, to: target)
     else { throw CaptureError("could not convert the input format") }
 
-    engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { buffer, _ in
-      guard let source = buffer.floatChannelData?[0],
-            let voice = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength),
-            let destination = voice.floatChannelData?[0] else { return }
-      voice.frameLength = buffer.frameLength
-      memcpy(destination, source, Int(buffer.frameLength) * MemoryLayout<Float>.size)
+    return { voice in
       let level = rms(voice)
       meter(.me, level)
       stats.note(rms: level)
@@ -334,9 +325,6 @@ final class Transcriber: ObservableObject {
       input.yield(AnalyzerInput(buffer: converted))
       stats.noteSent()
     }
-    engine.prepare()
-    try engine.start()
-    return engine
   }
 
   /// Everything playing on the Mac, tapped without touching the output. It
@@ -361,6 +349,7 @@ final class Transcriber: ObservableObject {
         self.gating = Audio.currentOutput()?.isLoudspeaker ?? true
         self.tap.stop()
         _ = self.startSystemTap(channel)
+        self.startMicrophoneEngine()
       }
     }
     outputListener = block
@@ -390,7 +379,7 @@ final class Transcriber: ObservableObject {
     }
   }
 
-  private nonisolated static func convert(_ buffer: AVAudioPCMBuffer, to target: AVAudioFormat,
+  nonisolated static func convert(_ buffer: AVAudioPCMBuffer, to target: AVAudioFormat,
                                           with converter: AVAudioConverter) -> AVAudioPCMBuffer? {
     let ratio = target.sampleRate / buffer.format.sampleRate
     guard let out = AVAudioPCMBuffer(pcmFormat: target,
@@ -404,7 +393,7 @@ final class Transcriber: ObservableObject {
     return (error == nil && out.frameLength > 0) ? out : nil
   }
 
-  private nonisolated static func rms(_ buffer: AVAudioPCMBuffer) -> Float {
+  nonisolated static func rms(_ buffer: AVAudioPCMBuffer) -> Float {
     guard let channel = buffer.floatChannelData?[0] else { return 0 }
     var sum: Float = 0
     let n = Int(buffer.frameLength)

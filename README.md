@@ -90,6 +90,14 @@ appears in transcripts, the system-audio permission is the one that is missing.
    the date and time at the front of the file name
    (`2026-12-17_14-03-22 Weekly sync.md`).
 
+To check your side before a call, open **Settings… › Microphone test**, pick a
+microphone and press **Test Microphone**. It shows the input level and what it
+hears you say for up to 15 seconds, and saves nothing.
+
+During a call the app records from the microphone the call app has open, not
+from the system default. If that microphone delivers no sound, the window says
+so and names it.
+
 Things worth knowing:
 
 - Anything that opens a microphone counts as a "call": a meeting app, a browser
@@ -109,7 +117,9 @@ Things worth knowing:
 |---|---|
 | `MicMonitor.swift` | Listens for `kAudioDevicePropertyDeviceIsRunningSomewhere` on every input device, and reads CoreAudio's per-process `kAudioProcessPropertyIsRunningInput` to tell other apps' use of the microphone from its own. |
 | `SystemTap.swift` | System audio through a CoreAudio process tap. |
-| `Transcriber.swift` | Microphone capture, two `SpeechAnalyzer` pipelines, echo handling. |
+| `MicInput.swift` | One input device, captured directly with a CoreAudio IOProc. |
+| `MicTest.swift` | The microphone test in Settings. |
+| `Transcriber.swift` | Two `SpeechAnalyzer` pipelines, microphone choice, echo handling. |
 | `TranscriptWriter.swift` | Appends each final line to the call's Markdown file. |
 | `Library.swift` | Lists the Markdown files in the transcripts folder and reads them back. |
 | `MainView.swift`, `Views.swift` | The window: sidebar of calls, live transcript, stored call. |

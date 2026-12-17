@@ -103,6 +103,11 @@ enum Audio {
     return all().first { $0.id == id }
   }
 
+  static func inputSampleRate(_ id: AudioDeviceID) -> Double {
+    var asbd = AudioStreamBasicDescription()
+    return property(id, kAudioDevicePropertyStreamFormat, kAudioDevicePropertyScopeInput, &asbd) ? asbd.mSampleRate : 0
+  }
+
   static func isRunning(_ id: AudioDeviceID) -> Bool {
     var v: UInt32 = 0
     return property(id, kAudioDevicePropertyDeviceIsRunningSomewhere, kAudioObjectPropertyScopeGlobal, &v) && v != 0

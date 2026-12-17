@@ -6,6 +6,10 @@ struct SettingsView: View {
   @State private var installed: [String] = []
   @State private var installing = false
   @State private var installError: String?
+  @ObservedObject private var transcriber = AppModel.shared.transcriber
+  @StateObject private var micTest = MicTest()
+  @State private var devices: [Audio.Device] = []
+  @State private var testDevice = ""
 
   var body: some View {
     Form {
@@ -40,6 +44,39 @@ struct SettingsView: View {
         if let installError { Text(installError).font(.caption).foregroundStyle(.red) }
       }
 
+      Section("Microphone test") {
+        Picker("Microphone", selection: $testDevice) {
+          ForEach(devices) { device in Text(device.name).tag(device.uid) }
+        }
+        .disabled(micTest.running)
+        HStack {
+          Button(micTest.running ? "Stop" : "Test Microphone") {
+            Task {
+              if micTest.running { await micTest.stop() }
+              else if let device = devices.first(where: { $0.uid == testDevice }) {
+                await micTest.start(device: device, locale: settings.locale)
+              }
+            }
+          }
+          .disabled(devices.isEmpty || transcriber.state != .idle)
+          ProgressView(value: Double(micTest.level))
+            .opacity(micTest.running ? 1 : 0.3)
+        }
+        if micTest.running || !micTest.heard.isEmpty {
+          Text(micTest.heard.isEmpty ? "Say something…" : micTest.heard)
+            .foregroundStyle(micTest.heard.isEmpty ? .secondary : .primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
+        }
+        if let verdict = micTest.verdict {
+          Text(verdict).font(.callout).foregroundStyle(micTest.passed ? .green : .orange)
+        }
+        Text(transcriber.state != .idle
+             ? "Not available while a call is being transcribed."
+             : "Listens for up to 15 seconds and shows the level and what it hears. Nothing is saved.")
+          .font(.caption).foregroundStyle(.tertiary)
+      }
+
       Section("Permissions") {
         Text("Microphone, System Audio Recording Only and Speech Recognition are needed. macOS asks on first launch; if you declined, change it in System Settings.")
           .font(.callout).foregroundStyle(.secondary)
@@ -52,6 +89,13 @@ struct SettingsView: View {
       supported = await Transcriber.supportedLocales()
       installed = await Transcriber.installedLocales()
     }
+    .onAppear {
+      devices = Audio.inputs().filter { !$0.isOurs }
+      if !devices.contains(where: { $0.uid == testDevice }) {
+        testDevice = Audio.microphone()?.uid ?? devices.first?.uid ?? ""
+      }
+    }
+    .onDisappear { Task { await micTest.stop() } }
   }
 
   /// The saved language is always offered, even before the list has loaded.
