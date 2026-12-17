@@ -106,6 +106,11 @@ struct MainView: View {
       }
     }
     .onAppear { library.reload() }
+    // A renamed call has a new file name; keep it selected by its date stamp.
+    .onChange(of: library.calls) { _, calls in
+      guard let old = selection, !calls.contains(where: { $0.id == old }), old.count >= 19 else { return }
+      selection = calls.first(where: { $0.id.hasPrefix(old.prefix(19)) })?.id
+    }
     .onChange(of: transcriber.state) { _, now in
       guard now == .idle else { return }
       library.reload()

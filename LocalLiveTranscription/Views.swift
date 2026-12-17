@@ -292,6 +292,9 @@ struct CallView: View {
   @State private var editing = false
   @State private var justCopied = false
   @State private var copyReset: Task<Void, Never>?
+  @ObservedObject private var settings = AppModel.shared.settings
+  @State private var naming = false
+  @State private var namingError: String?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -307,6 +310,15 @@ struct CallView: View {
           if editing { save() } else { name = call.name; editing = true }
         }
         .buttonStyle(.link)
+        if settings.connection.configured, !editing {
+          Button(action: suggest) {
+            if naming { ProgressView().controlSize(.small) }
+            else { Label("Suggest Name", systemImage: "sparkles") }
+          }
+          .buttonStyle(.link)
+          .disabled(naming)
+          .help("Ask the connected model to name this call from its transcript")
+        }
         Spacer()
         Button(action: copy) {
           Label(justCopied ? "Copied" : "Copy",
@@ -324,6 +336,7 @@ struct CallView: View {
           .buttonStyle(.borderless).help("Move to Trash")
       }
       Text(call.readableDate).font(.caption).foregroundStyle(.secondary)
+      if let namingError { Text(namingError).font(.caption).foregroundStyle(.orange) }
       Divider().padding(.vertical, 10)
       ScrollView {
         LazyVStack(spacing: 10) {
@@ -344,6 +357,16 @@ struct CallView: View {
   private func save() {
     library.rename(call, to: name)
     editing = false
+  }
+
+  private func suggest() {
+    naming = true
+    namingError = nil
+    Task {
+      do { try await library.suggestName(for: call) }
+      catch { namingError = error.localizedDescription }
+      naming = false
+    }
   }
 
   private func copy() {

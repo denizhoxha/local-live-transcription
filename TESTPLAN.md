@@ -2,7 +2,7 @@
 
 Covers the three properties that matter most: it starts and stops correctly,
 by hand and automatically (requirement 1), it never writes audio to disk (requirement 3), and it never
-uses the network (requirement 7).
+uses the network unless a model connection has been set up (requirement 7).
 
 Setup for all tests: build and launch the app, grant the two permissions,
 choose a transcripts folder in Settings, and make sure the language's speech
@@ -154,24 +154,21 @@ Static checks:
 codesign -d --entitlements - --xml "$APP" | plutil -p -
 ```
 
-Expected: `com.apple.security.app-sandbox` is `true`, and neither
-`com.apple.security.network.client` nor `com.apple.security.network.server`
-appears. A sandboxed app without those entitlements cannot open any network
-connection; macOS blocks the attempt.
+Expected: `com.apple.security.app-sandbox` is `true`,
+`com.apple.security.network.client` is `true` (outgoing connections, for the
+optional model connection) and `com.apple.security.network.server` does not
+appear: the app cannot accept connections.
 
 ```bash
-grep -rnE "URLSession|URLRequest|NWConnection|NWListener|CFSocket|CFStream|import Network|WKWebView|https?://" LocalLiveTranscription --include='*.swift'
+grep -rlE "URLSession|URLRequest|NWConnection|NWListener|CFSocket|CFStream|import Network|WKWebView" LocalLiveTranscription --include='*.swift'
 ```
 
-Expected: no output.
+Expected: exactly one file, `LocalLiveTranscription/ModelConnection.swift`.
+All network code is there, and every request in it goes to the base URL from
+Settings.
 
-```bash
-for f in "$APP"/Contents/MacOS/*; do nm -u "$f"; done | grep -ciE "URLSession|NWConnection|nw_connection|CFSocket"
-```
-
-Expected: `0`.
-
-Dynamic checks, while a call is being transcribed (test 1.2–1.3):
+Dynamic checks, with **Settings… › Model connection › Base URL** empty, while
+a call is being transcribed (test 1.2–1.3):
 
 ```bash
 lsof -a -i -p "$(pgrep -x 'Local Live Transcription')"
@@ -187,6 +184,24 @@ Expected: only the header line, or a row with zero bytes in and out.
 
 Finally, turn Wi-Fi off (and unplug Ethernet) and repeat test 1.2–1.4.
 Expected: identical behaviour. Transcription does not depend on a connection.
+
+### With a model connection
+
+`Tests/mock-model-server.py` stands in for a model server on this Mac:
+
+```bash
+python3 Tests/mock-model-server.py
+```
+
+| # | Step | Expected |
+|---|---|---|
+| 7.a | Base URL `http://127.0.0.1:8765/v1`, press **Load Available Models**, choose one, press **Test Connection**. | "2 models found.", then "The model answered. The connection works." The server prints one `GET` and one `POST`. |
+| 7.b | Open a stored call and press **Suggest Name**. | The call is renamed "Mock Named Call", keeps its date and time, and stays selected. The server prints the start of the transcript text it was sent. |
+| 7.c | Turn on **Name calls automatically when they end** and transcribe a short call. | The log shows `naming: asking the model` then `naming: call renamed`. |
+| 7.d | Base URL `https://example.com/v1` with **Allow a server on another computer** off, then repeat 7.c. | The log shows `naming failed: example.com is another computer…`. Nothing is sent and the call keeps its date-and-time name. |
+| 7.e | Stop the mock server and repeat 7.b. | "Could not reach the server…" under the call's title. The call is not renamed. |
+
+7.c without clicking: `open "$APP" --args -startNow YES -endOfCall stop -modelBaseURL http://127.0.0.1:8765/v1 -modelID mock-a -autoName YES`, then `say` a sentence and run `swift Tests/hold-mic.swift 4`.
 
 Note: pressing **Download** for a language model in Settings makes macOS fetch
 that model from Apple. The download is done by a system service, not by this

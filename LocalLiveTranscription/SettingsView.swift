@@ -10,6 +10,21 @@ struct SettingsView: View {
   @StateObject private var micTest = MicTest()
   @State private var devices: [Audio.Device] = []
   @State private var testDevice = ""
+  @State private var offered: [String] = []
+  @State private var connectionBusy = false
+  @State private var connectionNote: String?
+  @State private var connectionOK = false
+
+  /// Runs one request against the model server and shows how it went.
+  private func connect(_ work: @escaping () async throws -> String) {
+    connectionBusy = true
+    connectionNote = nil
+    Task {
+      do { connectionNote = try await work(); connectionOK = true }
+      catch { connectionNote = error.localizedDescription; connectionOK = false }
+      connectionBusy = false
+    }
+  }
 
   private var startHelp: String {
     switch settings.startOfCall {
@@ -45,6 +60,42 @@ struct SettingsView: View {
           Text("No folder chosen yet. Until you choose one, transcripts go to the folder above.")
             .font(.caption).foregroundStyle(.tertiary)
         }
+      }
+
+      Section("Model connection (optional)") {
+        TextField("Base URL", text: $settings.modelBaseURL, prompt: Text("http://localhost:8000/v1"))
+          .autocorrectionDisabled()
+        SecureField("API key (optional)", text: $settings.modelAPIKey)
+        if !settings.keySaved {
+          Text("The key could not be saved to the keychain; it will be forgotten when the app quits.")
+            .font(.caption).foregroundStyle(.orange)
+        }
+        HStack {
+          TextField("Model", text: $settings.modelID, prompt: Text("model ID"))
+            .autocorrectionDisabled()
+          if !offered.isEmpty {
+            Menu("Choose") {
+              ForEach(offered, id: \.self) { id in Button(id) { settings.modelID = id } }
+            }
+            .fixedSize()
+          }
+        }
+        Toggle("Allow a server on another computer", isOn: $settings.modelAllowRemote)
+        Toggle("Name calls automatically when they end", isOn: $settings.autoName)
+          .disabled(!settings.connection.configured)
+        HStack {
+          Button("Load Available Models") { connect { offered = try await settings.connection.models(); return "\(offered.count) models found." } }
+          Button("Test Connection") { connect { try await settings.connection.test(); return "The model answered. The connection works." } }
+          if connectionBusy { ProgressView().controlSize(.small) }
+        }
+        .disabled(!settings.connection.configured || connectionBusy)
+        if let connectionNote {
+          Text(connectionNote).font(.callout).foregroundStyle(connectionOK ? .green : .orange)
+        }
+        Text(settings.connection.configured
+             ? "A server that speaks the OpenAI Chat Completions protocol (Unsloth, LM Studio, Ollama, vLLM…). It is used only to suggest a name for a call, and for that the call's transcript text is sent to it. Audio is never sent."
+             : "Leave the base URL empty and the app makes no network connection at all. With a server set, a call can be named from its transcript, automatically or with Suggest Name in the transcripts window.")
+          .font(.caption).foregroundStyle(.tertiary)
       }
 
       Section("Language") {

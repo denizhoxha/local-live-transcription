@@ -154,9 +154,28 @@ final class AppModel: ObservableObject {
           let file = transcriber.lastFile?.lastPathComponent ?? "no file (nothing was said)"
           log.notice("\(self.transcriber.micDiagnostics, privacy: .public)")
           log.notice("stopped: \(me) Me lines, \(others) Others lines, \(file, privacy: .public)")
+          if let url = transcriber.lastFile { nameAutomatically(url) }
         } else {
           return
         }
+      }
+    }
+  }
+
+  /// With a model connection set up and automatic naming on, a finished call
+  /// is named from its transcript. Failure leaves the date-and-time name.
+  private func nameAutomatically(_ file: URL) {
+    guard settings.autoName, settings.connection.configured else { return }
+    Task {
+      library.reload()
+      guard let call = library.calls.first(where: { $0.url.lastPathComponent == file.lastPathComponent }),
+            call.name.isEmpty else { return }
+      log.notice("naming: asking the model")
+      do {
+        try await library.suggestName(for: call)
+        log.notice("naming: call renamed")
+      } catch {
+        log.error("naming failed: \(error.localizedDescription, privacy: .public)")
       }
     }
   }

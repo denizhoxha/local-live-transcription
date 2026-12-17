@@ -39,4 +39,6 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSMicrophoneUsageDescription: Local Live Transcription transcribes your voice during calls. Audio is never saved and never leaves this Mac.
         NSAudioCaptureUsageDescription: Local Live Transcription listens to call audio so it can transcribe what the other people say. Audio is never saved and never leaves this Mac.
-        NSSpeechRecognitionUsageDescription: Local Live Transcription uses on-device speech recognition. Nothing is sent anywhere.
+        # Plain http is accepted only for a model server on this Mac.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true

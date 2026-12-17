@@ -25,6 +25,31 @@ final class AppSettings: ObservableObject {
     didSet { UserDefaults.standard.set(minimumLoudness, forKey: Keys.minimumLoudness) }
   }
 
+  // The optional model connection, used only to suggest names for calls.
+  // Empty base URL means there is no connection and nothing is ever sent.
+  @Published var modelBaseURL: String {
+    didSet { UserDefaults.standard.set(modelBaseURL, forKey: Keys.modelBaseURL) }
+  }
+  @Published var modelID: String {
+    didSet { UserDefaults.standard.set(modelID, forKey: Keys.modelID) }
+  }
+  /// Kept in the keychain, not in the settings file.
+  @Published var modelAPIKey: String {
+    didSet { if modelAPIKey != oldValue { keySaved = KeyStore.write(modelAPIKey) } }
+  }
+  @Published private(set) var keySaved = true
+  @Published var modelAllowRemote: Bool {
+    didSet { UserDefaults.standard.set(modelAllowRemote, forKey: Keys.modelAllowRemote) }
+  }
+  /// Name each call from its transcript as soon as it ends.
+  @Published var autoName: Bool {
+    didSet { UserDefaults.standard.set(autoName, forKey: Keys.autoName) }
+  }
+
+  var connection: ModelConnection {
+    ModelConnection(baseURL: modelBaseURL, model: modelID, apiKey: modelAPIKey, allowRemote: modelAllowRemote)
+  }
+
   /// What to do when a call starts, that is, when another app begins using
   /// the microphone while nothing is being transcribed. Start and Stop work
   /// by hand in every case.
@@ -63,6 +88,10 @@ final class AppSettings: ObservableObject {
     static let locale = "locale"
     static let muteMe = "muteMe"
     static let minimumLoudness = "minimumLoudness"
+    static let modelBaseURL = "modelBaseURL"
+    static let modelID = "modelID"
+    static let modelAllowRemote = "modelAllowRemote"
+    static let autoName = "autoName"
     static let startOfCall = "startOfCall"
     static let autoStart = "autoStart"   // the on/off setting this replaced
     static let endOfCall = "endOfCall"
@@ -77,6 +106,11 @@ final class AppSettings: ObservableObject {
     startOfCall = UserDefaults.standard.string(forKey: Keys.startOfCall).flatMap(StartOfCall.init)
       ?? (UserDefaults.standard.bool(forKey: Keys.autoStart) ? .automatic : .ask)
     endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .ask
+    modelBaseURL = UserDefaults.standard.string(forKey: Keys.modelBaseURL) ?? ""
+    modelID = UserDefaults.standard.string(forKey: Keys.modelID) ?? ""
+    modelAllowRemote = UserDefaults.standard.bool(forKey: Keys.modelAllowRemote)
+    autoName = UserDefaults.standard.bool(forKey: Keys.autoName)
+    modelAPIKey = KeyStore.read()
     chosenFolder = AppSettings.resolveBookmark()
   }
 

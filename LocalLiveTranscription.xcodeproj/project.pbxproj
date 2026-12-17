@@ -23,6 +23,7 @@
 		BAE84278001BD0D2597D5DF3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52D20988B69DED201DFADD15 /* SettingsView.swift */; };
 		D1DD46A36DD43E6A19946D47 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = C81BBB5E58295BD9BD4C145B /* Transcriber.swift */; };
 		DCE90F547A80A1F3A9F88D08 /* SystemTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E63ED0EEA398E33D11190335 /* SystemTap.swift */; };
+		F1B24478924FDBF83463BDC8 /* ModelConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D0FFE94DCE770F955CE90F /* ModelConnection.swift */; };
 		FA2D5F763ACC92B034C27A4C /* MicInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8003789FA818420FCB9E41 /* MicInput.swift */; };
 		FBC07811DC8EA4E2DF5C3D23 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB712D106CDFD9E98AEC99B8 /* Library.swift */; };
 /* End PBXBuildFile section */
@@ -38,6 +39,7 @@
 		788D0D6E5EC0673E4B46412D /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		82713791E804556C05BFF41F /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		84C06678F518C08F39838FAA /* EchoGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EchoGate.swift; sourceTree = "<group>"; };
+		88D0FFE94DCE770F955CE90F /* ModelConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelConnection.swift; sourceTree = "<group>"; };
 		8FBA38AD9BBA907883AED63E /* MicMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicMonitor.swift; sourceTree = "<group>"; };
 		947077B6EC72CAC4C39BE34B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		9CF295CD980632E1C391B250 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
@@ -48,7 +50,7 @@
 		DD8003789FA818420FCB9E41 /* MicInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicInput.swift; sourceTree = "<group>"; };
 		E55F8155DBA03EA131204CD4 /* LocalLiveTranscription.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LocalLiveTranscription.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E63ED0EEA398E33D11190335 /* SystemTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemTap.swift; sourceTree = "<group>"; };
-		"TEMP_AD65BE87-0790-43A7-A4EB-15CA68960968" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		"TEMP_719C5083-E79E-4583-A1CE-9BC74219232A" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -69,6 +71,7 @@
 				8FBA38AD9BBA907883AED63E /* MicMonitor.swift */,
 				34A49992E502B18B5CA53699 /* MicTest.swift */,
 				AFE034F23349DB09F54E5850 /* Model.swift */,
+				88D0FFE94DCE770F955CE90F /* ModelConnection.swift */,
 				52D20988B69DED201DFADD15 /* SettingsView.swift */,
 				E63ED0EEA398E33D11190335 /* SystemTap.swift */,
 				C81BBB5E58295BD9BD4C145B /* Transcriber.swift */,
@@ -94,10 +97,10 @@
 			);
 			sourceTree = "<group>";
 		};
-		"TEMP_541BE931-BF62-4D51-BB69-0042F147B261" /* live-transcript */ = {
+		"TEMP_2BFFFADD-80AC-4580-AB3D-35E7E9D268FA" /* live-transcript */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_AD65BE87-0790-43A7-A4EB-15CA68960968" /* Config.xcconfig */,
+				"TEMP_719C5083-E79E-4583-A1CE-9BC74219232A" /* Config.xcconfig */,
 			);
 			path = "live-transcript";
 			sourceTree = "<group>";
@@ -174,6 +177,7 @@
 				45CC0299650680A7499DEA52 /* MicMonitor.swift in Sources */,
 				239B131AE5D0D21214181333 /* MicTest.swift in Sources */,
 				1FC1424844BFEC497D1C0538 /* Model.swift in Sources */,
+				F1B24478924FDBF83463BDC8 /* ModelConnection.swift in Sources */,
 				BAE84278001BD0D2597D5DF3 /* SettingsView.swift in Sources */,
 				DCE90F547A80A1F3A9F88D08 /* SystemTap.swift in Sources */,
 				D1DD46A36DD43E6A19946D47 /* Transcriber.swift in Sources */,
@@ -235,7 +239,7 @@
 		};
 		9680360CCA2F5D1B45BF8C11 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_AD65BE87-0790-43A7-A4EB-15CA68960968" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_719C5083-E79E-4583-A1CE-9BC74219232A" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -299,7 +303,7 @@
 		};
 		EAA577192CACDD9A41F9D344 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_AD65BE87-0790-43A7-A4EB-15CA68960968" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_719C5083-E79E-4583-A1CE-9BC74219232A" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

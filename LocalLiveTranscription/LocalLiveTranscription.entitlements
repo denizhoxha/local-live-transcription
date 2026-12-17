@@ -2,9 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Sandboxed, and deliberately WITHOUT com.apple.security.network.client
-	     or network.server: the system refuses this app any network connection. -->
 	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- Outgoing connections only, and only for the optional model connection
+	     (ModelConnection.swift). With no base URL set the app connects to
+	     nothing. There is deliberately no network.server entitlement. -->
+	<key>com.apple.security.network.client</key>
 	<true/>
 	<key>com.apple.security.device.audio-input</key>
 	<true/>

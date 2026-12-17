@@ -21,9 +21,14 @@ A macOS menu-bar app that transcribes your calls live, entirely on your Mac.
   it, copy it as plain text, show it in Finder or move it to the Trash.
 - **One Markdown file per call**, in a folder you choose, named by date and
   time (`2026-12-17_14-03-22.md`). Text only.
-- **Fully local and free.** No network access, no analytics, no accounts, no
-  API keys, no third-party dependencies. The app is sandboxed *without* the
-  network entitlement, so macOS itself refuses it any connection.
+- **Local and free.** No analytics, no accounts, no third-party dependencies.
+  Audio never leaves the Mac. As installed, the app makes no network
+  connection at all.
+- **Optional: let a model name your calls.** Point the app at a server that
+  speaks the OpenAI Chat Completions protocol (Unsloth, LM Studio, Ollama,
+  vLLM…) and a call can be renamed from its transcript, automatically or on a
+  click. That is the only thing that uses the network, and only once you set
+  it up.
 
 ```markdown
 # Call 2026-12-17 14:03
@@ -86,7 +91,7 @@ appears in transcripts, the system-audio permission is the one that is missing.
    you choose one, transcripts go to the app's own container, shown in
    Settings.) Pick the language there too. If its speech model is not on your
    Mac, press **Download**: macOS fetches it from Apple once. That download is
-   performed by the system and is the only network activity the app can cause.
+   performed by the system, not by the app.
 3. Join a call in any app and choose **Start Transcription** from the menu
    (or **Start** in the window, ⇧⌘R).
 
@@ -126,6 +131,32 @@ To check your side before a call, open **Settings… › Microphone test**, pick
 microphone and press **Test Microphone**. It shows the input level and what it
 hears you say for up to 15 seconds, and saves nothing.
 
+### Naming calls with a model (optional)
+
+A call's file is named by date and time. To get a descriptive name as well,
+open **Settings… › Model connection**:
+
+| Field | What to enter |
+|---|---|
+| **Base URL** | The server's OpenAI-compatible address, for example `http://localhost:8000/v1`. Empty means no connection. |
+| **API key** | Only if the server wants one. It is stored in the macOS keychain. |
+| **Model** | A model ID. **Load Available Models** asks the server for its list. |
+| **Allow a server on another computer** | Off by default, so only a server on this Mac is accepted. On, any `https` address is. |
+| **Name calls automatically when they end** | Renames each finished call. Off by default. |
+
+**Test Connection** sends a one-word question to check URL, key and model.
+
+With a connection set, every stored call also has a **Suggest Name** button
+in the transcripts window. Either way the file keeps its date and time and
+gets the name added (`2026-12-17_14-03-22 Quarterly budget review.md`); a
+name you typed yourself is never replaced automatically.
+
+What is sent: the call's transcript text (the beginning and end of very long
+calls), to the server you entered, at the moment a name is asked for. Audio
+is never sent, and nothing is sent to anyone else. If the server is on
+another computer, the transcript leaves this Mac; that is why it needs the
+extra switch.
+
 Everything the microphone hears is written as **Me**, including a voice in
 another room or a television next door. To keep those out, raise **Settings… ›
 Microphone sensitivity**. Sound quieter than the line on the level bar is
@@ -163,13 +194,15 @@ Things worth knowing:
 | `Transcriber.swift` | Two `SpeechAnalyzer` pipelines, microphone choice, echo handling. |
 | `TranscriptWriter.swift` | Appends each final line to the call's Markdown file. |
 | `Library.swift` | Lists the Markdown files in the transcripts folder and reads them back. |
+| `ModelConnection.swift` | The optional model connection that suggests call names. The only network code. |
 | `MainView.swift`, `Views.swift` | The window: sidebar of calls, live transcript, stored call. |
 | `LocalLiveTranscriptionApp.swift` | Menu-bar item and the start/stop logic, manual and automatic. |
 
 ## Test plan
 
 See [TESTPLAN.md](TESTPLAN.md) for how to verify starting and stopping, that no audio file
-is ever created, and that no network connection is made.
+is ever created, and that no network connection is made unless a model
+connection is set up.
 
 ## Credits and licence
 

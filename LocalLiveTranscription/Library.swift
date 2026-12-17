@@ -92,17 +92,30 @@ final class Library: ObservableObject {
     return NSPasteboard.general.setString(text, forType: .string)
   }
 
+  /// Asks the connected model for a name and renames the call to it. The
+  /// transcript text goes to the server set in Settings and nowhere else.
+  func suggestName(for c: Call) async throws {
+    let transcript = lines(c).map { "\($0.speaker.rawValue): \($0.text)" }.joined(separator: "\n")
+    guard !transcript.isEmpty else { throw ModelConnection.Failure("This call has no text to name it from.") }
+    let name = try await settings.connection.name(forTranscript: transcript)
+    guard rename(c, to: name) else {
+      throw ModelConnection.Failure("Could not rename the file: another call from the same second already has that name.")
+    }
+  }
+
   /// Renaming keeps the date and time at the front of the file name.
-  func rename(_ c: Call, to newName: String) {
+  @discardableResult
+  func rename(_ c: Call, to newName: String) -> Bool {
     let clean = newName.trimmingCharacters(in: .whitespaces)
       .replacingOccurrences(of: "/", with: "-")
       .replacingOccurrences(of: ":", with: "-")
-    guard clean != c.name else { return }
+    guard clean != c.name else { return true }
     let base = Library.stamp.string(from: c.date) + (clean.isEmpty ? "" : " \(clean)")
     let destination = c.url.deletingLastPathComponent().appendingPathComponent("\(base).md")
-    guard !FileManager.default.fileExists(atPath: destination.path) else { return }
-    try? FileManager.default.moveItem(at: c.url, to: destination)
+    guard !FileManager.default.fileExists(atPath: destination.path) else { return false }
+    let moved = (try? FileManager.default.moveItem(at: c.url, to: destination)) != nil
     reload()
+    return moved
   }
 
   /// Deleting means the Trash, not destruction.
