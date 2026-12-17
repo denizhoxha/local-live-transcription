@@ -107,6 +107,10 @@ appears in transcripts, the system-audio permission is the one that is missing.
 
    Start and Stop work by hand in every case.
 
+   To have the app in the menu bar after every restart, turn on **Open at
+   login** in Settings. macOS lists it under System Settings › General ›
+   Login Items, where it can be switched off too.
+
    What happens when the call ends, that is, about three seconds after the
    call app releases the microphone, is the **When the call ends** setting:
 

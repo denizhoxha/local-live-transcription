@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ServiceManagement
 
 /// The two things the user chooses: the transcription language and the folder
 /// transcripts are written to.
@@ -23,6 +24,22 @@ final class AppSettings: ObservableObject {
   static let loudnessRange = 0.0...0.5
   @Published var minimumLoudness: Double {
     didSet { UserDefaults.standard.set(minimumLoudness, forKey: Keys.minimumLoudness) }
+  }
+
+  /// Whether macOS opens the app when the user logs in. The system keeps
+  /// this, not the settings file; it also appears under System Settings ›
+  /// General › Login Items, where it can be switched off as well.
+  @Published private(set) var openAtLogin = SMAppService.mainApp.status == .enabled
+  @Published private(set) var loginProblem: String?
+
+  func setOpenAtLogin(_ on: Bool) {
+    do {
+      if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+      loginProblem = nil
+    } catch {
+      loginProblem = "macOS did not accept the change: \(error.localizedDescription)"
+    }
+    openAtLogin = SMAppService.mainApp.status == .enabled
   }
 
   // The optional model connection, used only to suggest names for calls.

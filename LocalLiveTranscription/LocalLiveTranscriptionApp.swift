@@ -69,6 +69,12 @@ final class AppModel: ObservableObject {
         self.reconcile()
       }
     }.store(in: &links)
+    // `-openAtLogin YES` or `NO` on the command line sets the login item
+    // without opening Settings.
+    if UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["openAtLogin"] != nil {
+      settings.setOpenAtLogin(UserDefaults.standard.bool(forKey: "openAtLogin"))
+      log.notice("open at login: \(self.settings.openAtLogin ? "on" : "off", privacy: .public)\(self.settings.loginProblem.map { " (" + $0 + ")" } ?? "", privacy: .public)")
+    }
     monitor.start()
     askToStartIfNeeded()           // a call may already be under way
     Task { await requestPermissions() }

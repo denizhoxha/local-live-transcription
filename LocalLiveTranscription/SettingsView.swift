@@ -37,6 +37,10 @@ struct SettingsView: View {
   var body: some View {
     Form {
       Section("Starting") {
+        Toggle("Open at login", isOn: Binding(get: { settings.openAtLogin }, set: { settings.setOpenAtLogin($0) }))
+        if let problem = settings.loginProblem {
+          Text(problem).font(.caption).foregroundStyle(.orange)
+        }
         Picker("When a call starts", selection: $settings.startOfCall) {
           ForEach(AppSettings.StartOfCall.allCases) { Text($0.label).tag($0) }
         }
