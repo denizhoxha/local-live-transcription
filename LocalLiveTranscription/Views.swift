@@ -252,8 +252,9 @@ struct RecordingBar: View {
       channel(.others, present: transcriber.hasCallChannel)
       channel(.me, present: transcriber.hasMicrophoneChannel)
       Button(role: .destructive) { AppModel.shared.stopTranscribing() } label: {
-        Label("Stop", systemImage: "stop.fill")
+        Label("Stop Transcription", systemImage: "stop.fill").labelStyle(.iconOnly)
       }
+      .help("Stop transcription (⌘.)")
       .disabled(transcriber.state != .active)
       .keyboardShortcut(".", modifiers: .command)
     }
@@ -306,16 +307,20 @@ struct CallView: View {
         } else {
           Text(call.title).font(.title2.weight(.semibold))
         }
-        Button(editing ? "Save" : "Rename") {
+        Button {
           if editing { save() } else { name = call.name; editing = true }
+        } label: {
+          Label(editing ? "Save Name" : "Rename", systemImage: editing ? "checkmark" : "pencil")
+            .labelStyle(.iconOnly)
         }
-        .buttonStyle(.link)
+        .buttonStyle(.borderless)
+        .help(editing ? "Save the name" : "Rename this call")
         if settings.connection.configured, !editing {
           Button(action: suggest) {
             if naming { ProgressView().controlSize(.small) }
-            else { Label("Suggest Name", systemImage: "sparkles") }
+            else { Label("Suggest Name", systemImage: "sparkles").labelStyle(.iconOnly) }
           }
-          .buttonStyle(.link)
+          .buttonStyle(.borderless)
           .disabled(naming)
           .help("Ask the connected model to name this call from its transcript")
         }
@@ -323,16 +328,16 @@ struct CallView: View {
         Button(action: copy) {
           Label(justCopied ? "Copied" : "Copy",
                 systemImage: justCopied ? "checkmark" : "doc.on.doc")
+            .labelStyle(.iconOnly)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
+        .buttonStyle(.borderless)
         .tint(justCopied ? .green : nil)
-        .help("Copy the whole transcript to the clipboard")
+        .help(justCopied ? "Copied" : "Copy the whole transcript to the clipboard (⇧⌘C)")
         .keyboardShortcut("c", modifiers: [.command, .shift])
 
-        Button { library.revealInFinder(call) } label: { Image(systemName: "folder") }
-          .buttonStyle(.borderless).help("Show the file")
-        Button(role: .destructive) { library.delete(call) } label: { Image(systemName: "trash") }
+        Button { library.revealInFinder(call) } label: { Label("Show in Finder", systemImage: "folder").labelStyle(.iconOnly) }
+          .buttonStyle(.borderless).help("Show the file in Finder")
+        Button(role: .destructive) { library.delete(call) } label: { Label("Move to Trash", systemImage: "trash").labelStyle(.iconOnly) }
           .buttonStyle(.borderless).help("Move to Trash")
       }
       Text(call.readableDate).font(.caption).foregroundStyle(.secondary)

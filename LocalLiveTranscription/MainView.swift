@@ -51,10 +51,12 @@ struct MainView: View {
       }
       .safeAreaInset(edge: .bottom) {
         Button { model.toggleTranscribing() } label: {
-          Label(transcriber.active ? "Stop" : "Start",
+          Label(transcriber.active ? "Stop Transcription" : "Start Transcription",
                 systemImage: transcriber.active ? "stop.fill" : "record.circle")
+            .labelStyle(.iconOnly)
             .frame(maxWidth: .infinity)
         }
+        .help(transcriber.active ? "Stop transcription (⇧⌘R)" : "Start transcription (⇧⌘R)")
         .controlSize(.large)
         .buttonStyle(.borderedProminent)
         .tint(transcriber.active ? .red : .accentColor)

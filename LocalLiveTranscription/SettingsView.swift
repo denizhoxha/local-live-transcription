@@ -59,7 +59,7 @@ struct SettingsView: View {
         Text(settings.outputFolder.path)
           .textSelection(.enabled)
           .foregroundStyle(.secondary)
-        Button("Choose Folder…") { settings.chooseFolder() }
+        Button { settings.chooseFolder() } label: { Label("Choose Folder…", systemImage: "folder") }
         if settings.chosenFolder == nil {
           Text("No folder chosen yet. Until you choose one, transcripts go to the folder above.")
             .font(.caption).foregroundStyle(.tertiary)
@@ -88,8 +88,8 @@ struct SettingsView: View {
         Toggle("Name calls automatically when they end", isOn: $settings.autoName)
           .disabled(!settings.connection.configured)
         HStack {
-          Button("Load Available Models") { connect { offered = try await settings.connection.models(); return "\(offered.count) models found." } }
-          Button("Test Connection") { connect { try await settings.connection.test(); return "The model answered. The connection works." } }
+          Button { connect { offered = try await settings.connection.models(); return "\(offered.count) models found." } } label: { Label("Load Available Models", systemImage: "arrow.down.circle") }
+          Button { connect { try await settings.connection.test(); return "The model answered. The connection works." } } label: { Label("Test Connection", systemImage: "bolt.horizontal") }
           if connectionBusy { ProgressView().controlSize(.small) }
         }
         .disabled(!settings.connection.configured || connectionBusy)
@@ -112,7 +112,7 @@ struct SettingsView: View {
           HStack {
             Text("The speech model for this language is not on this Mac.")
               .foregroundStyle(.secondary)
-            Button(installing ? "Downloading…" : "Download") { install() }
+            Button { install() } label: { Label(installing ? "Downloading…" : "Download", systemImage: "arrow.down.circle") }
               .disabled(installing)
           }
           .font(.callout)
@@ -138,13 +138,15 @@ struct SettingsView: View {
         }
         .disabled(micTest.running)
         HStack {
-          Button(micTest.running ? "Stop" : "Test Microphone") {
+          Button {
             Task {
               if micTest.running { await micTest.stop() }
               else if let device = devices.first(where: { $0.uid == testDevice }) {
                 await micTest.start(device: device, locale: settings.locale)
               }
             }
+          } label: {
+            Label(micTest.running ? "Stop" : "Test Microphone", systemImage: micTest.running ? "stop.fill" : "mic")
           }
           .disabled(devices.isEmpty || transcriber.state != .idle)
           LevelBar(level: Double(micTest.level), minimum: settings.minimumLoudness)
@@ -168,7 +170,7 @@ struct SettingsView: View {
       Section("Permissions") {
         Text("Microphone and System Audio Recording Only are needed. macOS asks on first launch; if you declined, change it in System Settings.")
           .font(.callout).foregroundStyle(.secondary)
-        Button("Ask Again") { Task { await AppModel.shared.requestPermissions() } }
+        Button { Task { await AppModel.shared.requestPermissions() } } label: { Label("Ask Again", systemImage: "arrow.clockwise") }
       }
     }
     .formStyle(.grouped)

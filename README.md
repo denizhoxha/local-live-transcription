@@ -59,7 +59,31 @@ A macOS menu-bar app that transcribes your calls live, entirely on your Mac.
    ```
 
    The app is then at `build/Build/Products/Release/Local Live Transcription.app`.
-   Copy it to `/Applications` if you want to keep it.
+
+## Install
+
+To build the app and put it in `/Applications` in one step:
+
+```bash
+./install.sh
+```
+
+The script builds the Release version, quits the app if it is running,
+replaces `/Applications/Local Live Transcription.app` and opens the new one.
+Run it again after every `git pull` to update. Another folder can be given
+as an argument, for example `./install.sh ~/Applications`.
+
+Things to know:
+
+- **Set up signing first** (step 2 under Build). With a team ID in
+  `Local.xcconfig`, macOS keeps the permissions you granted across updates.
+  Signed ad hoc, every update is a new app to macOS and it asks again.
+- **Open at login** is tied to where the app lives. If you turned it on
+  while running the app from somewhere else, switch it off and on again in
+  Settings after installing.
+- **To uninstall**, turn off **Open at login**, quit the app and move it from
+  `/Applications` to the Trash. Your transcripts stay in the folder you chose.
+  Settings live in `~/Library/Containers/io.github.denizhoxha.LocalLiveTranscription`.
 
 The project file is generated from `project.yml` with
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) and committed, so XcodeGen is

@@ -253,15 +253,18 @@ struct MenuContent: View {
     }
     if let problem = transcriber.problem { Text(problem) }
     Divider()
-    Button(transcriber.active ? "Stop Transcription" : "Start Transcription") { model.toggleTranscribing() }
+    Button { model.toggleTranscribing() } label: {
+      Label(transcriber.active ? "Stop Transcription" : "Start Transcription",
+            systemImage: transcriber.active ? "stop.fill" : "record.circle")
+    }
       .disabled(transcriber.state == .starting || transcriber.state == .stopping)
-    Toggle("Mute Me", isOn: $settings.muteMe)
+    Toggle(isOn: $settings.muteMe) { Label("Mute Me", systemImage: "mic.slash") }
     Divider()
-    Button("Open Transcripts Window") { show("main") }
-    Button("Open Transcripts Folder") { NSWorkspace.shared.open(settings.outputFolder) }
-    Button("Settings…") { show("settings") }
+    Button { show("main") } label: { Label("Open Transcripts Window", systemImage: "text.bubble") }
+    Button { NSWorkspace.shared.open(settings.outputFolder) } label: { Label("Open Transcripts Folder", systemImage: "folder") }
+    Button { show("settings") } label: { Label("Settings…", systemImage: "gearshape") }
     Divider()
-    Button("Quit") { NSApp.terminate(nil) }
+    Button { NSApp.terminate(nil) } label: { Label("Quit", systemImage: "power") }
   }
 
   private func show(_ id: String) {
