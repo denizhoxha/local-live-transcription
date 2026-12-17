@@ -88,8 +88,8 @@ struct MainView: View {
       } else {
         VStack(spacing: 10) {
           Image(systemName: "text.bubble").font(.system(size: 40)).foregroundStyle(.tertiary)
-          Text(settings.autoStart ? "Pick a call, or wait for one to start"
-               : "Pick a call, or press Start").foregroundStyle(.secondary)
+          Text(settings.startOfCall == .manual ? "Pick a call, or press Start"
+               : "Pick a call, or wait for one to start").foregroundStyle(.secondary)
           if let p = transcriber.problem { Warning(text: p).padding(.top, 8) }
         }
       }
@@ -100,13 +100,6 @@ struct MainView: View {
           Label("Mute Me", systemImage: settings.muteMe ? "mic.slash.fill" : "mic")
         }
         .help(settings.muteMe ? "Your side is not being transcribed" : "Stop transcribing your side")
-      }
-      ToolbarItem(placement: .automatic) {
-        Toggle(isOn: $settings.autoStart) {
-          Label("Start Automatically", systemImage: "phone.arrow.down.left")
-        }
-        .help(settings.autoStart ? "Transcription starts when an app uses the microphone"
-              : "Start by itself when an app uses the microphone")
       }
       ToolbarItem(placement: .automatic) {
         LanguagePicker(settings: settings, disabled: transcriber.state != .idle)

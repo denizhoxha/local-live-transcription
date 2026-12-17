@@ -11,13 +11,21 @@ struct SettingsView: View {
   @State private var devices: [Audio.Device] = []
   @State private var testDevice = ""
 
+  private var startHelp: String {
+    switch settings.startOfCall {
+    case .ask: return "When an app begins using the microphone, a small window asks whether to transcribe. Start and Stop still work by hand."
+    case .automatic: return "Transcription starts when an app begins using the microphone. Start and Stop still work by hand."
+    case .manual: return "Transcription starts only when you press Start."
+    }
+  }
+
   var body: some View {
     Form {
       Section("Starting") {
-        Toggle("Start automatically with calls", isOn: $settings.autoStart)
-        Text(settings.autoStart
-             ? "Transcription starts when any app begins using the microphone and stops when it is released. Start and Stop still work by hand."
-             : "Transcription starts when you press Start.")
+        Picker("When a call starts", selection: $settings.startOfCall) {
+          ForEach(AppSettings.StartOfCall.allCases) { Text($0.label).tag($0) }
+        }
+        Text(startHelp)
           .font(.caption).foregroundStyle(.tertiary)
         Picker("When the call ends", selection: $settings.endOfCall) {
           ForEach(AppSettings.EndOfCall.allCases) { Text($0.label).tag($0) }

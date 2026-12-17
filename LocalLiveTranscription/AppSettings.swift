@@ -18,11 +18,23 @@ final class AppSettings: ObservableObject {
     didSet { UserDefaults.standard.set(muteMe, forKey: Keys.muteMe) }
   }
 
-  /// Off by default: transcription is started by hand. When on, it also
-  /// starts when another app begins using the microphone and stops when the
-  /// microphone is released.
-  @Published var autoStart: Bool {
-    didSet { UserDefaults.standard.set(autoStart, forKey: Keys.autoStart) }
+  /// What to do when a call starts, that is, when another app begins using
+  /// the microphone while nothing is being transcribed. Start and Stop work
+  /// by hand in every case.
+  enum StartOfCall: String, CaseIterable, Identifiable {
+    case ask, automatic, manual
+    var id: String { rawValue }
+    var label: String {
+      switch self {
+      case .ask: return "Ask me"
+      case .automatic: return "Start automatically"
+      case .manual: return "Do nothing"
+      }
+    }
+  }
+
+  @Published var startOfCall: StartOfCall {
+    didSet { UserDefaults.standard.set(startOfCall.rawValue, forKey: Keys.startOfCall) }
   }
 
   /// What to do when the call ends, that is, when the other app releases the
@@ -43,7 +55,8 @@ final class AppSettings: ObservableObject {
   private enum Keys {
     static let locale = "locale"
     static let muteMe = "muteMe"
-    static let autoStart = "autoStart"
+    static let startOfCall = "startOfCall"
+    static let autoStart = "autoStart"   // the on/off setting this replaced
     static let endOfCall = "endOfCall"
     static let folderBookmark = "outputFolderBookmark"
   }
@@ -51,7 +64,8 @@ final class AppSettings: ObservableObject {
   init() {
     locale = UserDefaults.standard.string(forKey: Keys.locale) ?? AppSettings.defaultLocale
     muteMe = UserDefaults.standard.bool(forKey: Keys.muteMe)
-    autoStart = UserDefaults.standard.bool(forKey: Keys.autoStart)
+    startOfCall = UserDefaults.standard.string(forKey: Keys.startOfCall).flatMap(StartOfCall.init)
+      ?? (UserDefaults.standard.bool(forKey: Keys.autoStart) ? .automatic : .ask)
     endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .ask
     chosenFolder = AppSettings.resolveBookmark()
   }

@@ -4,9 +4,10 @@ import Speech
 import os
 import Combine
 
-/// Ties the pieces together. Transcription is started and stopped by hand;
-/// as an option it also starts by itself when another app takes the
-/// microphone and stops when that app lets go.
+/// Ties the pieces together. Transcription is started and stopped by hand.
+/// When another app takes the microphone the app asks whether to start, or,
+/// as an option, starts by itself; when that app lets go it asks whether to
+/// stop, or stops by itself.
 @MainActor
 final class AppModel: ObservableObject {
   static let shared = AppModel()
@@ -21,14 +22,16 @@ final class AppModel: ObservableObject {
   /// `-startNow YES` on the command line launches it already started; the
   /// test plan uses that.
   @Published private(set) var manual = UserDefaults.standard.bool(forKey: "startNow")
-  /// The user pressed Stop during a call that automatic start would pick
-  /// straight back up. Cleared when the microphone is released.
+  /// The user pressed Stop, or answered "Not Now", during a call that would
+  /// otherwise be picked straight back up or asked about again. Cleared when
+  /// the microphone is released.
   private var skipThisCall = false
   /// Another app has used the microphone during this transcript, so its
   /// release means "the call is over". A transcript of something that never
   /// involved a call has no such moment and runs until Stop.
   private var callSeen = false
-  private let prompt = EndOfCallPrompt()
+  private let prompt = CallPrompt()        // "stop?" when a call ends
+  private let startPrompt = CallPrompt()   // "start?" when a call begins
 
   private var reconciling = false
   private var links: Set<AnyCancellable> = []
@@ -36,7 +39,7 @@ final class AppModel: ObservableObject {
   private let log = Logger(subsystem: "io.github.denizhoxha.LocalLiveTranscription", category: "calls")
 
   private var wanted: Bool {
-    manual || (settings.autoStart && monitor.inUse && !skipThisCall)
+    manual || (settings.startOfCall == .automatic && monitor.inUse && !skipThisCall)
   }
 
   func start() {
@@ -45,25 +48,43 @@ final class AppModel: ObservableObject {
       if inUse {
         if self.transcriber.active { self.callSeen = true }
         self.prompt.close()          // the call is back; the question is moot
+        self.askToStartIfNeeded()
       } else {
         self.skipThisCall = false
+        self.startPrompt.close()     // the call is gone; so is the question
         if self.transcriber.active, self.callSeen { self.callEnded() }
       }
       self.reconcile()
     }
     settings.$muteMe.sink { [weak self] muted in self?.transcriber.muteMe = muted }.store(in: &links)
-    settings.$autoStart.dropFirst().sink { [weak self] on in
+    settings.$startOfCall.dropFirst().sink { [weak self] choice in
       Task { @MainActor in
         guard let self else { return }
         // Switching automatic start off mid-call should not cut the call's
         // transcript short; it carries on as one started by hand.
-        if !on, self.transcriber.active { self.manual = true }
+        if choice != .automatic, self.transcriber.active { self.manual = true }
+        if choice != .ask { self.startPrompt.close() }
         self.reconcile()
       }
     }.store(in: &links)
     monitor.start()
+    askToStartIfNeeded()           // a call may already be under way
     Task { await requestPermissions() }
     reconcile()
+  }
+
+  /// Another app is using the microphone and nothing is being transcribed:
+  /// ask, if that is the setting. "Not Now" holds for the rest of this call.
+  private func askToStartIfNeeded() {
+    guard settings.startOfCall == .ask, monitor.inUse, !manual, !skipThisCall,
+          transcriber.state == .idle, !startPrompt.showing else { return }
+    log.notice("call detected: asking whether to start")
+    startPrompt.show(CallPrompt.start,
+      onYes: { [weak self] in self?.startTranscribing() },
+      onNo: { [weak self] in
+        self?.log.notice("the user chose not to transcribe this call")
+        self?.skipThisCall = true
+      })
   }
 
   /// The other app released the microphone while a transcript was running.
@@ -76,9 +97,9 @@ final class AppModel: ObservableObject {
     case .ask:
       log.notice("call ended: asking whether to stop")
       manual = true               // keep going until answered
-      prompt.show(
-        onStop: { [weak self] in self?.stopTranscribing() },
-        onKeep: { [weak self] in self?.log.notice("the user chose to keep transcribing") })
+      prompt.show(CallPrompt.stop,
+        onYes: { [weak self] in self?.stopTranscribing() },
+        onNo: { [weak self] in self?.log.notice("the user chose to keep transcribing") })
     }
   }
 
@@ -86,6 +107,7 @@ final class AppModel: ObservableObject {
     log.notice("start requested by the user")
     manual = true
     skipThisCall = false
+    startPrompt.close()
     reconcile()
   }
 
@@ -198,7 +220,7 @@ struct MenuContent: View {
 
   var body: some View {
     switch transcriber.state {
-    case .idle: Text(settings.autoStart ? "Waiting for a call" : "Not transcribing")
+    case .idle: Text(settings.startOfCall == .manual ? "Not transcribing" : "Waiting for a call")
     case .starting: Text("Starting…")
     case .active: Text("Transcribing")
     case .stopping: Text("Saving…")
@@ -208,7 +230,6 @@ struct MenuContent: View {
     Button(transcriber.active ? "Stop Transcription" : "Start Transcription") { model.toggleTranscribing() }
       .disabled(transcriber.state == .starting || transcriber.state == .stopping)
     Toggle("Mute Me", isOn: $settings.muteMe)
-    Toggle("Start Automatically with Calls", isOn: $settings.autoStart)
     Divider()
     Button("Open Transcripts Window") { show("main") }
     Button("Open Transcripts Folder") { NSWorkspace.shared.open(settings.outputFolder) }

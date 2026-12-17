@@ -33,11 +33,11 @@ that says which microphone was used and where the audio went (numbers only):
 
 ## 1. Starting and stopping
 
-### By hand (the default)
+### By hand
 
 | # | Step | Expected |
 |---|---|---|
-| 1.a | Fresh install, automatic start off. Run `swift Tests/hold-mic.swift 10`. | Nothing starts. The log stays empty and the icon stays outlined. |
+| 1.a | **When a call starts** set to *Do nothing*. Run `swift Tests/hold-mic.swift 10`. | Nothing starts and nothing is asked. The log stays empty and the icon stays outlined. |
 | 1.b | Choose **Start Transcription**, then `say "hello from the call"`. | The log shows `started by the user: starting` then `transcribing`; the icon becomes filled; the sentence appears as **Others**. No other app needs to be using the microphone. |
 | 1.c | Choose **Stop Transcription**. | The log shows `stopping` then `stopped: …`; the file is closed; the icon goes back to outlined. |
 
@@ -46,10 +46,19 @@ that says which microphone was used and where the audio went (numbers only):
 
 1.b can also be run without clicking (add `-endOfCall stop` for 1.d): `open "$APP" --args -startNow YES`.
 
+### Asking when a call starts (the default)
+
+| # | Step | Expected |
+|---|---|---|
+| 1.f | **When a call starts** set to *Ask me*. Run `swift Tests/hold-mic.swift 15`. | Within about a second the log shows `call detected: asking whether to start` and a small window appears. Nothing is transcribed yet. |
+| 1.g | Press **Start Transcription**. | The log shows `started by the user: starting` then `transcribing`; the icon becomes filled. |
+| 1.h | Repeat 1.f and press **Not Now**. | Nothing starts, and the window does not come back during that call. It appears again on the next call. |
+| 1.i | Repeat 1.f and answer nothing. | About 3 s after the helper prints `released`, the window goes away by itself. |
+
 ### Automatically
 
-Turn on **Start Automatically with Calls** first (or launch with
-`open "$APP" --args -autoStart YES`).
+Set **When a call starts** to *Start automatically* first (or launch with
+`open "$APP" --args -startOfCall automatic`).
 
 Watch the app's state log in one terminal (it logs state changes only, never
 transcript text). The full path matters in zsh, where `log` is a shell builtin:
@@ -71,7 +80,7 @@ transcript text). The full path matters in zsh, where `log` is a shell builtin:
 | 1.8 | During an automatically started call choose **Stop Transcription**. | The call's file is closed at once. It does not start again while the same app still holds the microphone; the next call starts a new transcript. |
 
 1.7 can also be run without clicking, by launching the app with
-`open "$APP" --args -autoStart YES -muteMe YES`.
+`open "$APP" --args -startOfCall automatic -muteMe YES`.
 
 The app's own use of the microphone must not keep it running: 1.4 passing
 proves that, because the app is itself capturing when the helper lets go.

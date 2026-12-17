@@ -2,11 +2,12 @@
 
 A macOS menu-bar app that transcribes your calls live, entirely on your Mac.
 
-- **Start and Stop by hand**, from the menu-bar icon or the window. That is
-  the default.
-- **Or let it start by itself.** With "Start automatically with calls" turned
-  on, it begins transcribing when any other app starts using the microphone
-  and stops when the microphone is released.
+- **It notices calls and asks.** When any other app starts using the
+  microphone, a small window asks whether to transcribe; when the microphone
+  is released, it asks whether to stop. Nothing to remember.
+- **Or fully automatic, or fully by hand.** Both questions are settings:
+  start and stop without asking, or never ask and use Start and Stop from
+  the menu-bar icon or the window.
 - **Both sides of the call.** Your microphone is labelled **Me**; everything
   the Mac plays is labelled **Others**. Works with any call app.
 - **No audio is kept.** Audio exists only as in-memory buffers on its way to
@@ -86,10 +87,17 @@ appears in transcripts, the system-audio permission is the one that is missing.
 3. Join a call in any app and choose **Start Transcription** from the menu
    (or **Start** in the window, ⇧⌘R).
 
-   To have it start without a click, turn on **Start Automatically with
-   Calls** in the menu or in Settings. Transcription then starts within about
-   a second of a call app opening the microphone. Start and Stop still work
-   by hand.
+   You do not have to remember: when a call app opens the microphone, a
+   small window asks **Start Transcription** or **Not Now**. "Not Now" holds
+   for that call, and the question goes away by itself if the call ends
+   first. This is the **When a call starts** setting in Settings:
+
+   - **Ask me** (the default) shows that window.
+   - **Start automatically** starts transcribing within about a second,
+     without asking.
+   - **Do nothing** leaves starting to you.
+
+   Start and Stop work by hand in every case.
 
    What happens when the call ends, that is, about three seconds after the
    call app releases the microphone, is the **When the call ends** setting:
