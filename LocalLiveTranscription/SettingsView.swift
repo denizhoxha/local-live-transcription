@@ -67,6 +67,16 @@ struct SettingsView: View {
         if let installError { Text(installError).font(.caption).foregroundStyle(.red) }
       }
 
+      Section("Microphone sensitivity") {
+        Slider(value: $settings.minimumLoudness, in: AppSettings.loudnessRange) {
+          Text("Ignore sound quieter than")
+        } minimumValueLabel: { Text("Off").font(.caption) } maximumValueLabel: { Text("Loud").font(.caption) }
+        Text(settings.minimumLoudness == 0
+             ? "Off: everything the microphone hears is written down as Me, including voices in another room."
+             : "Sound below the line on the level bar is ignored. Run the test below: your voice should go past the line, a voice in another room should stay under it. Set too high, your own quiet words are dropped.")
+          .font(.caption).foregroundStyle(.tertiary)
+      }
+
       Section("Microphone test") {
         Picker("Microphone", selection: $testDevice) {
           ForEach(devices) { device in Text(device.name).tag(device.uid) }
@@ -82,8 +92,8 @@ struct SettingsView: View {
             }
           }
           .disabled(devices.isEmpty || transcriber.state != .idle)
-          ProgressView(value: Double(micTest.level))
-            .opacity(micTest.running ? 1 : 0.3)
+          LevelBar(level: Double(micTest.level), minimum: settings.minimumLoudness)
+            .opacity(micTest.running ? 1 : 0.4)
         }
         if micTest.running || !micTest.heard.isEmpty {
           Text(micTest.heard.isEmpty ? "Say something…" : micTest.heard)
@@ -96,7 +106,7 @@ struct SettingsView: View {
         }
         Text(transcriber.state != .idle
              ? "Not available while a call is being transcribed."
-             : "Listens for up to 15 seconds and shows the level and what it hears. Nothing is saved.")
+             : "Listens for up to 15 seconds and shows the level and what it hears, with the sensitivity above applied. Nothing is saved.")
           .font(.caption).foregroundStyle(.tertiary)
       }
 
@@ -118,6 +128,7 @@ struct SettingsView: View {
         testDevice = Audio.microphone()?.uid ?? devices.first?.uid ?? ""
       }
     }
+    .onChange(of: settings.minimumLoudness, initial: true) { _, level in micTest.loudness.setMinimum(meter: level) }
     .onDisappear { Task { await micTest.stop() } }
   }
 
@@ -141,5 +152,29 @@ struct SettingsView: View {
       installed = await Transcriber.installedLocales()
       installing = false
     }
+  }
+}
+
+/// A level meter with a line at the minimum loudness. The bar is grey while
+/// the sound is below the line (ignored) and coloured once it is past it.
+private struct LevelBar: View {
+  let level: Double
+  let minimum: Double
+
+  var body: some View {
+    GeometryReader { box in
+      ZStack(alignment: .leading) {
+        Capsule().fill(.quaternary)
+        Capsule().fill(level >= minimum ? Color.accentColor : Color.secondary)
+          .frame(width: box.size.width * min(1, max(0, level)))
+        if minimum > 0 {
+          Rectangle().fill(.primary).frame(width: 2)
+            .offset(x: box.size.width * min(1, minimum) - 1)
+        }
+      }
+    }
+    .frame(height: 8)
+    .accessibilityLabel("Microphone level")
+    .accessibilityValue(level >= minimum ? "Loud enough" : "Too quiet, ignored")
   }
 }

@@ -18,6 +18,13 @@ final class AppSettings: ObservableObject {
     didSet { UserDefaults.standard.set(muteMe, forKey: Keys.muteMe) }
   }
 
+  /// Microphone sound below this point on the level meter (0…1) is ignored,
+  /// so a voice in another room is not written down as "Me". Zero is off.
+  static let loudnessRange = 0.0...0.5
+  @Published var minimumLoudness: Double {
+    didSet { UserDefaults.standard.set(minimumLoudness, forKey: Keys.minimumLoudness) }
+  }
+
   /// What to do when a call starts, that is, when another app begins using
   /// the microphone while nothing is being transcribed. Start and Stop work
   /// by hand in every case.
@@ -55,6 +62,7 @@ final class AppSettings: ObservableObject {
   private enum Keys {
     static let locale = "locale"
     static let muteMe = "muteMe"
+    static let minimumLoudness = "minimumLoudness"
     static let startOfCall = "startOfCall"
     static let autoStart = "autoStart"   // the on/off setting this replaced
     static let endOfCall = "endOfCall"
@@ -64,6 +72,8 @@ final class AppSettings: ObservableObject {
   init() {
     locale = UserDefaults.standard.string(forKey: Keys.locale) ?? AppSettings.defaultLocale
     muteMe = UserDefaults.standard.bool(forKey: Keys.muteMe)
+    let loudness = UserDefaults.standard.double(forKey: Keys.minimumLoudness)
+    minimumLoudness = min(max(loudness, AppSettings.loudnessRange.lowerBound), AppSettings.loudnessRange.upperBound)
     startOfCall = UserDefaults.standard.string(forKey: Keys.startOfCall).flatMap(StartOfCall.init)
       ?? (UserDefaults.standard.bool(forKey: Keys.autoStart) ? .automatic : .ask)
     endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .ask

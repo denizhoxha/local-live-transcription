@@ -123,6 +123,13 @@ To check your side before a call, open **Settings… › Microphone test**, pick
 microphone and press **Test Microphone**. It shows the input level and what it
 hears you say for up to 15 seconds, and saves nothing.
 
+Everything the microphone hears is written as **Me**, including a voice in
+another room or a television next door. To keep those out, raise **Settings… ›
+Microphone sensitivity**. Sound quieter than the line on the level bar is
+ignored. Run the microphone test to place the line: your voice should go past
+it, the background should stay under it. Set too high, your own quiet words
+are dropped. It is off by default.
+
 During a call the app records from the microphone the call app has open, not
 from the system default. If that microphone delivers no sound, the window says
 so and names it.

@@ -116,6 +116,8 @@ final class Transcriber: ObservableObject {
   private let gate = EchoGate()
   private let echo = EchoFilter()
   private let stats = MicStats()
+  /// Ignores microphone sound below the loudness chosen in Settings.
+  let loudness = LoudnessGate()
   private var micDevice = "none"
   private var micDeviceID: AudioDeviceID?
   private var micStarted = Date()
@@ -125,7 +127,9 @@ final class Transcriber: ObservableObject {
   /// One line describing what the microphone path did during the last call.
   var micDiagnostics: String {
     "mic \(micDevice), echo handling \(gating ? "on (loudspeakers)" : "off (headphones)"); "
-      + stats.summary + "; results: drafts \(meDrafts), final \(meFinals), dropped as echo \(meDroppedAsEcho)"
+      + stats.summary
+      + ", minimum loudness \(String(format: "%.4f", loudness.minimumRMS)), too faint \(loudness.counts.dropped)"
+      + "; results: drafts \(meDrafts), final \(meFinals), dropped as echo \(meDroppedAsEcho)"
   }
 
   /// How long a microphone phrase waits before it counts as real. The wait
@@ -175,6 +179,7 @@ final class Transcriber: ObservableObject {
     // use the same words, and silently drops what the user said.
     await echo.setBackstopOnly(true)
     gate.reset()
+    loudness.reset()
 
     guard await Transcriber.installedLocales().contains(locale) else {
       problem = "The \(locale) speech model is not installed. Download it in Settings."
@@ -277,7 +282,7 @@ final class Transcriber: ObservableObject {
       do {
         let handler = try Transcriber.microphoneHandler(
           sampleRate: Audio.inputSampleRate(device.id), target: channel.format,
-          input: channel.input, gate: gate, gating: gating, meter: meter, stats: stats)
+          input: channel.input, gate: gate, gating: gating, loudness: loudness, meter: meter, stats: stats)
         try micInput.start(device: device.id, onVoice: handler) { [weak self] in
           Task { @MainActor in
             guard let self, self.state == .active else { return }
@@ -322,6 +327,7 @@ final class Transcriber: ObservableObject {
   private nonisolated static func microphoneHandler(
     sampleRate: Double, target: AVAudioFormat,
     input: AsyncStream<AnalyzerInput>.Continuation, gate: EchoGate, gating: Bool,
+    loudness: LoudnessGate,
     meter: @escaping @Sendable (Line.Speaker, Float) -> Void, stats: MicStats
   ) throws -> (AVAudioPCMBuffer) -> Void {
     guard sampleRate > 0,
@@ -346,8 +352,12 @@ final class Transcriber: ObservableObject {
         }
       }
       guard let converted = convert(voice, to: target, with: converter) else { stats.noteFailed(); return }
-      input.yield(AnalyzerInput(buffer: converted))
-      stats.noteSent()
+      // Sound fainter than the chosen minimum is somebody else's: another
+      // room, a television. It never reaches the recogniser.
+      for buffer in loudness.admit(converted, level: level) {
+        input.yield(AnalyzerInput(buffer: buffer))
+        stats.noteSent()
+      }
     }
   }
 

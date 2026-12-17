@@ -24,6 +24,15 @@ press **Test Microphone** and say a sentence.
 Expected: the level bar moves, the sentence appears, and the result reads
 "<microphone> works." A silent or virtual device reports "No sound at all".
 
+### Sensitivity
+
+| # | Step | Expected |
+|---|---|---|
+| 0.a | **Microphone sensitivity** at *Off*. Run the microphone test and say nothing while a radio or a voice is audible from across the room. | The far-away speech is written down. |
+| 0.b | Raise the slider until the level bar stays left of the line for that background sound, and repeat. | The bar is grey, nothing is written, and the result says everything was quieter than the minimum loudness. |
+| 0.c | Same setting, speak normally at the Mac. | The bar goes past the line and turns coloured; your sentence appears complete, first and last word included. |
+| 0.d | Start a transcript with the same background sound, then stop. | No **Me** lines from the background. The log's microphone line shows `minimum loudness` above zero and a `too faint` count. |
+
 If a call's **Me** side is ever missing, the app's log has one line per call
 that says which microphone was used and where the audio went (numbers only):
 
