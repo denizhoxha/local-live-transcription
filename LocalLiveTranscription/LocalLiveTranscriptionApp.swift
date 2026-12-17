@@ -16,14 +16,19 @@ final class AppModel: ObservableObject {
   let transcriber = Transcriber()
   lazy var library = Library(settings: settings)
 
-  /// The user pressed Start. Stays on until they press Stop: a transcript
-  /// started by hand is not ended by the microphone being released.
+  /// Keeps the transcript running regardless of the microphone: the user
+  /// pressed Start, or was asked whether to stop and has not said yes.
   /// `-startNow YES` on the command line launches it already started; the
   /// test plan uses that.
   @Published private(set) var manual = UserDefaults.standard.bool(forKey: "startNow")
   /// The user pressed Stop during a call that automatic start would pick
   /// straight back up. Cleared when the microphone is released.
   private var skipThisCall = false
+  /// Another app has used the microphone during this transcript, so its
+  /// release means "the call is over". A transcript of something that never
+  /// involved a call has no such moment and runs until Stop.
+  private var callSeen = false
+  private let prompt = EndOfCallPrompt()
 
   private var reconciling = false
   private var links: Set<AnyCancellable> = []
@@ -37,7 +42,13 @@ final class AppModel: ObservableObject {
   func start() {
     monitor.onChange = { [weak self] inUse in
       guard let self else { return }
-      if !inUse { self.skipThisCall = false }
+      if inUse {
+        if self.transcriber.active { self.callSeen = true }
+        self.prompt.close()          // the call is back; the question is moot
+      } else {
+        self.skipThisCall = false
+        if self.transcriber.active, self.callSeen { self.callEnded() }
+      }
       self.reconcile()
     }
     settings.$muteMe.sink { [weak self] muted in self?.transcriber.muteMe = muted }.store(in: &links)
@@ -55,6 +66,22 @@ final class AppModel: ObservableObject {
     reconcile()
   }
 
+  /// The other app released the microphone while a transcript was running.
+  private func callEnded() {
+    callSeen = false
+    switch settings.endOfCall {
+    case .stop:
+      log.notice("call ended: stopping automatically")
+      manual = false
+    case .ask:
+      log.notice("call ended: asking whether to stop")
+      manual = true               // keep going until answered
+      prompt.show(
+        onStop: { [weak self] in self?.stopTranscribing() },
+        onKeep: { [weak self] in self?.log.notice("the user chose to keep transcribing") })
+    }
+  }
+
   func startTranscribing() {
     log.notice("start requested by the user")
     manual = true
@@ -66,6 +93,7 @@ final class AppModel: ObservableObject {
     log.notice("stop requested by the user")
     manual = false
     if monitor.inUse { skipThisCall = true }
+    prompt.close()
     reconcile()
   }
 
@@ -90,10 +118,13 @@ final class AppModel: ObservableObject {
             manual = false
             return
           }
+          callSeen = monitor.inUse
           log.notice("transcribing")
         } else if !wanted, transcriber.state == .active {
-          log.notice("\(self.monitor.inUse || !self.settings.autoStart ? "stopped by the user" : "microphone released", privacy: .public): stopping")
+          log.notice("stopping")
           await transcriber.stop()
+          callSeen = false
+          prompt.close()
           let me = transcriber.lines.filter { $0.speaker == .me }.count
           let others = transcriber.lines.count - me
           let file = transcriber.lastFile?.lastPathComponent ?? "no file (nothing was said)"

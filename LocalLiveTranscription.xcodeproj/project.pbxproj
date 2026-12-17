@@ -19,6 +19,7 @@
 		B53B19C6752813FCA4FC6F9F /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82713791E804556C05BFF41F /* AppSettings.swift */; };
 		B62893D833439215646E54F4 /* TranscriptWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F2A158C835C401484516EF /* TranscriptWriter.swift */; };
 		BAE84278001BD0D2597D5DF3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52D20988B69DED201DFADD15 /* SettingsView.swift */; };
+		CB9B8F48967ECFDA18EE687B /* EndOfCallPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1095935F51A47A793253DC /* EndOfCallPrompt.swift */; };
 		D1DD46A36DD43E6A19946D47 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = C81BBB5E58295BD9BD4C145B /* Transcriber.swift */; };
 		DCE90F547A80A1F3A9F88D08 /* SystemTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E63ED0EEA398E33D11190335 /* SystemTap.swift */; };
 		FA2D5F763ACC92B034C27A4C /* MicInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8003789FA818420FCB9E41 /* MicInput.swift */; };
@@ -44,7 +45,8 @@
 		DD8003789FA818420FCB9E41 /* MicInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicInput.swift; sourceTree = "<group>"; };
 		E55F8155DBA03EA131204CD4 /* LocalLiveTranscription.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LocalLiveTranscription.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E63ED0EEA398E33D11190335 /* SystemTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemTap.swift; sourceTree = "<group>"; };
-		"TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		EB1095935F51A47A793253DC /* EndOfCallPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndOfCallPrompt.swift; sourceTree = "<group>"; };
+		"TEMP_5FC8B774-1015-4D1E-81C8-83535B179B8A" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -55,6 +57,7 @@
 				9CF295CD980632E1C391B250 /* Audio.swift */,
 				047C89449FA389D5969A712F /* Echo.swift */,
 				84C06678F518C08F39838FAA /* EchoGate.swift */,
+				EB1095935F51A47A793253DC /* EndOfCallPrompt.swift */,
 				947077B6EC72CAC4C39BE34B /* Info.plist */,
 				BB712D106CDFD9E98AEC99B8 /* Library.swift */,
 				B1AB0DFD2C7CC548AB2E7216 /* LocalLiveTranscriptionApp.swift */,
@@ -88,10 +91,10 @@
 			);
 			sourceTree = "<group>";
 		};
-		"TEMP_1C3E5E40-A250-441B-9E70-993BFD71CDE9" /* live-transcript */ = {
+		"TEMP_5AC3855A-F2F3-41F8-A09A-361ADCBC4B0C" /* live-transcript */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */,
+				"TEMP_5FC8B774-1015-4D1E-81C8-83535B179B8A" /* Config.xcconfig */,
 			);
 			path = "live-transcript";
 			sourceTree = "<group>";
@@ -159,6 +162,7 @@
 				243688D4C68358AF20836A56 /* Audio.swift in Sources */,
 				7F0C2D947A444B939A3C2E17 /* Echo.swift in Sources */,
 				356C6CB9BF62170639F5F0C3 /* EchoGate.swift in Sources */,
+				CB9B8F48967ECFDA18EE687B /* EndOfCallPrompt.swift in Sources */,
 				FBC07811DC8EA4E2DF5C3D23 /* Library.swift in Sources */,
 				86C8B9DCE1EC8143556BF307 /* LocalLiveTranscriptionApp.swift in Sources */,
 				6B03DBACF594C0539D9D83BB /* MainView.swift in Sources */,
@@ -227,7 +231,7 @@
 		};
 		9680360CCA2F5D1B45BF8C11 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_5FC8B774-1015-4D1E-81C8-83535B179B8A" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -291,7 +295,7 @@
 		};
 		EAA577192CACDD9A41F9D344 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_C815C5CF-ED47-477C-A64B-CF8F61F775B3" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_5FC8B774-1015-4D1E-81C8-83535B179B8A" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

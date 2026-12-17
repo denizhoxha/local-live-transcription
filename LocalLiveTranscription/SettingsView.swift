@@ -17,7 +17,14 @@ struct SettingsView: View {
         Toggle("Start automatically with calls", isOn: $settings.autoStart)
         Text(settings.autoStart
              ? "Transcription starts when any app begins using the microphone and stops when it is released. Start and Stop still work by hand."
-             : "Transcription starts and stops when you press Start and Stop.")
+             : "Transcription starts when you press Start.")
+          .font(.caption).foregroundStyle(.tertiary)
+        Picker("When the call ends", selection: $settings.endOfCall) {
+          ForEach(AppSettings.EndOfCall.allCases) { Text($0.label).tag($0) }
+        }
+        Text(settings.endOfCall == .stop
+             ? "The transcript is closed when the call app releases the microphone."
+             : "A small window asks whether to stop. The transcript keeps running until you answer.")
           .font(.caption).foregroundStyle(.tertiary)
       }
 

@@ -84,15 +84,24 @@ appears in transcripts, the system-audio permission is the one that is missing.
    Mac, press **Download**: macOS fetches it from Apple once. That download is
    performed by the system and is the only network activity the app can cause.
 3. Join a call in any app and choose **Start Transcription** from the menu
-   (or **Start** in the window, ⇧⌘R). Choose **Stop Transcription** when the
-   call is over; that closes the file. A transcript you started by hand runs
-   until you stop it.
+   (or **Start** in the window, ⇧⌘R).
 
-   To have this happen without a click, turn on **Start Automatically with
+   To have it start without a click, turn on **Start Automatically with
    Calls** in the menu or in Settings. Transcription then starts within about
-   a second of a call app opening the microphone, and stops about three
-   seconds after it releases it. Start and Stop still work by hand: Stop ends
-   the current call's transcript, and the next call starts a new one.
+   a second of a call app opening the microphone. Start and Stop still work
+   by hand.
+
+   What happens when the call ends, that is, about three seconds after the
+   call app releases the microphone, is the **When the call ends** setting:
+
+   - **Stop automatically** (the default) closes the transcript.
+   - **Ask me** shows a small window with **Stop Transcription** and **Keep
+     Transcribing**. The transcript keeps running until you answer, and the
+     question goes away by itself if the call comes back.
+
+   This applies however the transcript was started. If you start one when no
+   app is using the microphone, for a video for example, there is no call to
+   end and it runs until you press **Stop Transcription**.
 4. **Open Transcripts Window** shows the call in progress as it is spoken, and
    the list of past calls from the transcripts folder. Renaming a call keeps
    the date and time at the front of the file name
