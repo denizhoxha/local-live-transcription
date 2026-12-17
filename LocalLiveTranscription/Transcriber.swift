@@ -16,16 +16,17 @@ import Combine
 /// traced to a stage. Numbers only; never audio or text.
 final class MicStats: @unchecked Sendable {
   private let lock = NSLock()
-  private var received = 0, gated = 0, failed = 0, sent = 0
+  private var received = 0, gated = 0, overCall = 0, failed = 0, sent = 0
   private var peak: Float = 0
   func note(rms: Float) { lock.lock(); received += 1; peak = max(peak, rms); lock.unlock() }
   func noteGated() { lock.lock(); gated += 1; lock.unlock() }
+  func noteOverCall() { lock.lock(); overCall += 1; lock.unlock() }
   func noteFailed() { lock.lock(); failed += 1; lock.unlock() }
   func noteSent() { lock.lock(); sent += 1; lock.unlock() }
-  func reset() { lock.lock(); received = 0; gated = 0; failed = 0; sent = 0; peak = 0; lock.unlock() }
+  func reset() { lock.lock(); received = 0; gated = 0; overCall = 0; failed = 0; sent = 0; peak = 0; lock.unlock() }
   var summary: String {
     lock.lock(); defer { lock.unlock() }
-    return "buffers \(received), ignored while call audible \(gated), conversion failed \(failed), sent to speech \(sent), peak level \(String(format: "%.4f", peak))"
+    return "buffers \(received), ignored while call audible \(gated), kept while you spoke over the call \(overCall), conversion failed \(failed), sent to speech \(sent), peak level \(String(format: "%.4f", peak))"
   }
 }
 
@@ -320,7 +321,13 @@ final class Transcriber: ObservableObject {
       // On loudspeakers the call is in this signal too. Rather than transcribe
       // it twice and sort it out afterwards, the microphone is simply not
       // listened to while the call is audible.
-      if gating, gate.callIsTalking { stats.noteGated(); return }
+      if gating {
+        switch gate.decide(micLevel: level) {
+        case .ignore: stats.noteGated(); return
+        case .listenOverCall: stats.noteOverCall()
+        case .listen: break
+        }
+      }
       guard let converted = convert(voice, to: target, with: converter) else { stats.noteFailed(); return }
       input.yield(AnalyzerInput(buffer: converted))
       stats.noteSent()

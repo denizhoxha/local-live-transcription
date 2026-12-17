@@ -17,9 +17,10 @@ import Foundation
 /// crude filter, which is presumably why none of the projects that solved this
 /// use it.
 ///
-/// The honest cost, the same one those projects carry: while the call is
-/// talking, the microphone is muted — so a sentence spoken *over* someone else
-/// is lost rather than doubled. Real echo cancellation with an aligned
+/// The cost those projects carry: while the call is talking, the microphone is
+/// muted — so a sentence spoken *over* someone else is lost rather than
+/// doubled. This fork softens that with the double-talk detection below: when
+/// the microphone is clearly louder than echo alone would be, it is let through. Real echo cancellation with an aligned
 /// reference signal is what removes that trade-off, and it is a model and an
 /// alignment step away.
 final class EchoGate: @unchecked Sendable {
@@ -40,9 +41,71 @@ final class EchoGate: @unchecked Sendable {
   private let riseOverFloor: Float = 3.5
   private let absoluteFloor: Float = 0.00015
 
+  // MARK: Double-talk
+  //
+  // Muting the microphone whenever the call is audible loses everything the
+  // user says over someone else. But the user's own voice is not hard to tell
+  // from speaker echo: echo is the call's level times how strongly this
+  // room's speakers couple into the microphone, and a voice at the laptop is
+  // well above that. So the coupling is learned while the call talks, and
+  // when the microphone is clearly louder than the echo alone would be, the
+  // user is speaking and the microphone is let through.
+
+  /// The call's recent loudness: follows peaks at once, decays over a few
+  /// hundred milliseconds, because echo arrives late and rings out.
+  private var envelope: Float = 0
+  /// Recent microphone-to-call ratios, sampled only while the call talks.
+  private var ratios: [Float] = []
+  private var ratioIndex = 0
+  private var sinceEstimate = 0
+  /// How much of the call's level reaches the microphone. Nil until learned.
+  private var coupling: Float?
+  private var userSpeakingUntil = Date.distantPast
+
+  private let ratioMemory = 1500        // about 15 s of call audio
+  private let ratiosNeeded = 150
+  /// Most frames while the call talks are echo only, so a high-but-not-top
+  /// percentile of the ratio is the echo, not the user.
+  private let couplingPercentile = 0.75
+  /// How far above the expected echo the microphone must be to count as the user.
+  private let voiceOverEcho: Float = 3
+  private let voiceFloor: Float = 0.004
+  /// Keep listening this long after the last sign of the user's voice, so
+  /// words are not chopped between syllables.
+  private let voiceHangover: TimeInterval = 0.6
+
+  enum Decision { case listen, listenOverCall, ignore }
+
+  /// What to do with a microphone buffer of this level.
+  func decide(micLevel: Float) -> Decision {
+    lock.lock(); defer { lock.unlock() }
+    let now = Date()
+    guard now.timeIntervalSince(lastLoud) < hangover else { return .listen }
+
+    if envelope > absoluteFloor {
+      let r = micLevel / envelope
+      if ratios.count < ratioMemory { ratios.append(r) }
+      else { ratios[ratioIndex] = r; ratioIndex = (ratioIndex + 1) % ratioMemory }
+      sinceEstimate += 1
+      if ratios.count >= ratiosNeeded, sinceEstimate >= 50 {
+        sinceEstimate = 0
+        let sorted = ratios.sorted()
+        coupling = sorted[min(sorted.count - 1, Int(Double(sorted.count) * couplingPercentile))]
+      }
+    }
+
+    // Until the room has been measured, behave as before: the call wins.
+    guard let coupling else { return .ignore }
+    if micLevel > max(voiceFloor, coupling * envelope * voiceOverEcho) {
+      userSpeakingUntil = now.addingTimeInterval(voiceHangover)
+    }
+    return now < userSpeakingUntil ? .listenOverCall : .ignore
+  }
+
   func noteCallLevel(_ rms: Float) {
     lock.lock(); defer { lock.unlock() }
     lastLevel = rms
+    envelope = max(rms, envelope * 0.97)
 
     // The floor drifts down fast and up slowly, so it settles on the quiet
     // moments rather than following the speech it is meant to be measured
@@ -69,6 +132,9 @@ final class EchoGate: @unchecked Sendable {
   }
 
   func reset() {
-    lock.lock(); lastLoud = .distantPast; floorLevel = 0; lastLevel = 0; lock.unlock()
+    lock.lock(); defer { lock.unlock() }
+    lastLoud = .distantPast; floorLevel = 0; lastLevel = 0
+    envelope = 0; ratios = []; ratioIndex = 0; sinceEstimate = 0
+    coupling = nil; userSpeakingUntil = .distantPast
   }
 }

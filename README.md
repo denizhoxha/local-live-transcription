@@ -108,8 +108,11 @@ Things worth knowing:
   opened and closed in silence leaves nothing behind.
 - When the call plays through the Mac's own loudspeakers, the microphone hears
   the other people too. To avoid transcribing them twice, the microphone is
-  ignored while the call is audible, so words you speak *over* someone else can
-  be lost. With headphones there is no such limit.
+  ignored while the call is audible, unless it is clearly louder than the
+  echo alone would be, which means you are speaking. The app learns how loud
+  the echo is during the first seconds of the call. If the speakers are turned
+  up so far that the echo is as loud as your voice, words you speak *over*
+  someone else can still be lost. With headphones there is no such limit.
 
 ## How it works
 
