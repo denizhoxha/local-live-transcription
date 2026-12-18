@@ -1,6 +1,7 @@
 """A stand-in for an OpenAI-compatible model server, for the test plan.
 Listens on 127.0.0.1:8765 only and prints what it is asked."""
 import json, os, sys
+import socketserver
 from http.server import BaseHTTPRequestHandler, HTTPServer
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -22,4 +23,10 @@ class H(BaseHTTPRequestHandler):
         if self.refused(): return
         print("POST", self.path, "model", body["model"], "auth", self.headers.get("Authorization"), "user message:", repr(body["messages"][1]["content"][:200]), flush=True)
         self.out({"choices":[{"message":{"role":"assistant","content":"<think>let me think</think>\n\n**Title: \"Mock Named Call.\"**"}}]})
-HTTPServer(("127.0.0.1", 8765), H).serve_forever()
+class Server(HTTPServer):
+    def server_bind(self):
+        # HTTPServer looks its own host name up here, which can hang when DNS
+        # is slow. The name is not needed.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
+Server(("127.0.0.1", 8765), H).serve_forever()

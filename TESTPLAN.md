@@ -226,6 +226,9 @@ rm -f /tmp/helper-count; MOCK_TOKEN=test-token-2 python3 Tests/mock-model-server
 | 7.h | Make the script print a line before the JSON. Quit and reopen the app, then **Test Connection**. | "The key helper printed something besides the key…" The server prints nothing. |
 | 7.i | Enter a name that is not in the folder. | "There is no script named … in the scripts folder." |
 
+| 7.j | Install the broker (`cp Scripts/run-from-path.sh` into the scripts folder). Restart the mock server with `MOCK_TOKEN=test-token-2`. **Key helper**: `run-from-path.sh node -e 'console.log(JSON.stringify({token:"test-token-2",base_url:"http://127.0.0.1:8765/v1"}))'` (any program on your PATH that prints the same JSON will do). **Test Connection**. | "The model answered. The connection works." The program was found through the broker and the quoted argument arrived in one piece. |
+| 7.k | **Key helper**: `run-from-path.sh no-such-token-tool`. **Test Connection**. | "…'no-such-token-tool' was not found on the PATH". The server prints nothing. |
+
 Delete `mock-helper.sh` from the scripts folder afterwards.
 
 7.c without clicking: `open "$APP" --args -startNow YES -endOfCall stop -modelBaseURL http://127.0.0.1:8765/v1 -modelID mock-a -autoName YES`, then `say` a sentence and run `swift Tests/hold-mic.swift 4`.

@@ -61,9 +61,32 @@ enum KeyHelper {
     return Output(token: text, baseURL: nil)
   }
 
-  /// Runs the named script and returns what it printed, parsed.
-  static func run(_ name: String) async throws -> Output {
-    let name = name.trimmingCharacters(in: .whitespaces)
+  /// Splits a command line into words the way a shell would for simple
+  /// cases: spaces separate, single or double quotes keep a word together.
+  static func words(_ line: String) -> [String] {
+    var words: [String] = [], current = "", quote: Character?, started = false
+    for c in line {
+      if let q = quote {
+        if c == q { quote = nil } else { current.append(c) }
+      } else if c == "\"" || c == "'" {
+        quote = c; started = true
+      } else if c.isWhitespace {
+        if started || !current.isEmpty { words.append(current); current = ""; started = false }
+      } else {
+        current.append(c)
+      }
+    }
+    if started || !current.isEmpty { words.append(current) }
+    return words
+  }
+
+  /// Runs the helper and returns what it printed, parsed. `command` is the
+  /// name of a script in the scripts folder, optionally followed by
+  /// arguments for it: `run-from-path.sh my-token-tool --json`.
+  static func run(_ command: String) async throws -> Output {
+    let parts = words(command)
+    let name = parts.first ?? ""
+    let arguments = Array(parts.dropFirst())
     guard !name.isEmpty, !name.contains("/"), !name.hasPrefix("."), let folder else {
       throw Failure("The key helper must be the name of a script in the app's scripts folder.")
     }
@@ -80,7 +103,7 @@ enum KeyHelper {
     let printed: String = try await withThrowingTaskGroup(of: String.self) { group in
       group.addTask {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<String, Error>) in
-          task.execute(withArguments: nil) { error in
+          task.execute(withArguments: arguments.isEmpty ? nil : arguments) { error in
             try? pipe.fileHandleForWriting.close()
             if let error {
               done.resume(throwing: Failure("\(name) failed: \(error.localizedDescription) Make sure it is executable (chmod +x) and exits with 0."))

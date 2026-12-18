@@ -109,7 +109,7 @@ struct SettingsView: View {
 
       Section("Key helper (optional)") {
         HStack {
-          TextField("Script", text: $settings.modelKeyHelper, prompt: Text("get-key.sh"))
+          TextField("Script", text: $settings.modelKeyHelper, prompt: Text("get-key.sh, or run-from-path.sh my-tool --flag"))
             .autocorrectionDisabled()
           let scripts = KeyHelper.scripts()
           if !scripts.isEmpty {
@@ -124,7 +124,7 @@ struct SettingsView: View {
         }
         Text(settings.connection.usesHelper
              ? "The script supplies the key, so the API key field is not used. If it also returns a base URL, that replaces the one above. It is run again every five minutes and whenever the server refuses the token."
-             : "For keys that rotate or live in a vault: a script that prints the token, or JSON such as {\"token\": \"…\", \"base_url\": \"…\"}. Put it in the scripts folder, make it executable, and enter its name. macOS lets the app run scripts from that folder only.")
+             : "For keys that rotate or live in a vault: a script that prints the token, or JSON such as {\"token\": \"…\", \"base_url\": \"…\"}. Put it in the scripts folder, make it executable, and enter its name, with arguments if it takes any. macOS lets the app run scripts from that folder only.")
           .font(.caption).foregroundStyle(.tertiary)
       }
   }

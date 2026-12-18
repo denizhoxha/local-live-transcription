@@ -211,10 +211,9 @@ To set it up:
 
 1. In **Settings… › Model**, press **Open Scripts Folder**. It opens
    `~/Library/Application Scripts/io.github.denizhoxha.LocalLiveTranscription`.
-2. Put the script there and make it executable (`chmod +x get-key.sh`). To
-   use a binary or a script that lives elsewhere, put a one-line script
-   there that calls it.
+2. Put the script there and make it executable (`chmod +x get-key.sh`).
 3. Enter the script's name in **Key helper**, or pick it with **Choose**.
+   Arguments may follow the name; quotes keep a word together.
 4. Press **Test Connection**.
 
 How it behaves:
@@ -228,6 +227,32 @@ How it behaves:
 - If the script fails, takes more than 20 seconds, prints nothing, or prints
   anything besides the token or the JSON, no request is sent and the error
   is shown.
+
+##### Running a program that is on your PATH
+
+Scripts started by the app get a bare `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`),
+so a tool installed with Homebrew or in `~/.local/bin` is not found by name.
+`Scripts/run-from-path.sh` is a broker for that: it takes on the `PATH` of
+your login shell and runs the program you name. Install it once:
+
+```bash
+cp Scripts/run-from-path.sh ~/Library/Application\ Scripts/io.github.denizhoxha.LocalLiveTranscription/
+```
+
+Then name the program, with its arguments, after the broker in **Key
+helper**:
+
+```
+run-from-path.sh my-token-tool --json
+```
+
+What the program prints is the helper's output, by the same rules as above.
+If the program is not found, the error says so.
+
+Be aware of what the broker allows: with it installed, the Key helper field
+can run any program on your `PATH` with any arguments, with your user rights.
+Without it, the app can run only the scripts you put in the folder yourself.
+Remove the file from the folder to take that ability away again.
 
 Why that folder: the app is sandboxed, and macOS lets a sandboxed app run
 outside scripts from this one folder only. The app cannot write to it, so
@@ -273,6 +298,7 @@ Things worth knowing:
 | `Library.swift` | Lists the Markdown files in the transcripts folder and reads them back. |
 | `ModelConnection.swift` | The optional model connection that suggests call names. The only network code. |
 | `KeyHelper.swift` | Runs the user's key helper script and reads the token (and base URL) it prints. |
+| `Scripts/run-from-path.sh` | Optional broker for the key helper: runs a program found on your PATH. |
 | `MainView.swift`, `Views.swift` | The window: sidebar of calls, live transcript, stored call. |
 | `LocalLiveTranscriptionApp.swift` | Menu-bar item and the start/stop logic, manual and automatic. |
 
