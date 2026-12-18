@@ -34,8 +34,9 @@ struct SettingsView: View {
     }
   }
 
-  var body: some View {
-    Form {
+  // Each tab is a form of its own, so no tab needs much scrolling.
+
+  @ViewBuilder private var generalSections: some View {
       Section("Starting") {
         Toggle("Open at login", isOn: Binding(get: { settings.openAtLogin }, set: { settings.setOpenAtLogin($0) }))
         if let problem = settings.loginProblem {
@@ -66,10 +67,14 @@ struct SettingsView: View {
         }
       }
 
+  }
+
+  @ViewBuilder private var modelSections: some View {
       Section("Model connection (optional)") {
         TextField("Base URL", text: $settings.modelBaseURL, prompt: Text("http://localhost:8000/v1"))
           .autocorrectionDisabled()
         SecureField("API key (optional)", text: $settings.modelAPIKey)
+          .disabled(settings.connection.usesHelper)
         if !settings.keySaved {
           Text("The key could not be saved to the keychain; it will be forgotten when the app quits.")
             .font(.caption).foregroundStyle(.orange)
@@ -102,6 +107,29 @@ struct SettingsView: View {
           .font(.caption).foregroundStyle(.tertiary)
       }
 
+      Section("Key helper (optional)") {
+        HStack {
+          TextField("Script", text: $settings.modelKeyHelper, prompt: Text("get-key.sh"))
+            .autocorrectionDisabled()
+          let scripts = KeyHelper.scripts()
+          if !scripts.isEmpty {
+            Menu("Choose") {
+              ForEach(scripts, id: \.self) { name in Button(name) { settings.modelKeyHelper = name } }
+            }
+            .fixedSize()
+          }
+        }
+        Button { if let folder = KeyHelper.folder { NSWorkspace.shared.open(folder) } } label: {
+          Label("Open Scripts Folder", systemImage: "folder")
+        }
+        Text(settings.connection.usesHelper
+             ? "The script supplies the key, so the API key field is not used. If it also returns a base URL, that replaces the one above. It is run again every five minutes and whenever the server refuses the token."
+             : "For keys that rotate or live in a vault: a script that prints the token, or JSON such as {\"token\": \"…\", \"base_url\": \"…\"}. Put it in the scripts folder, make it executable, and enter its name. macOS lets the app run scripts from that folder only.")
+          .font(.caption).foregroundStyle(.tertiary)
+      }
+  }
+
+  @ViewBuilder private var languageSections: some View {
       Section("Language") {
         Picker("Transcribe in", selection: $settings.locale) {
           ForEach(choices, id: \.self) { id in
@@ -122,6 +150,9 @@ struct SettingsView: View {
         if let installError { Text(installError).font(.caption).foregroundStyle(.red) }
       }
 
+  }
+
+  @ViewBuilder private var microphoneSections: some View {
       Section("Microphone sensitivity") {
         Slider(value: $settings.minimumLoudness, in: AppSettings.loudnessRange) {
           Text("Ignore sound quieter than")
@@ -167,14 +198,30 @@ struct SettingsView: View {
           .font(.caption).foregroundStyle(.tertiary)
       }
 
+  }
+
+  @ViewBuilder private var permissionSections: some View {
       Section("Permissions") {
         Text("Microphone and System Audio Recording Only are needed. macOS asks on first launch; if you declined, change it in System Settings.")
           .font(.callout).foregroundStyle(.secondary)
         Button { Task { await AppModel.shared.requestPermissions() } } label: { Label("Ask Again", systemImage: "arrow.clockwise") }
       }
+  }
+
+  var body: some View {
+    TabView {
+      Form { generalSections; languageSections; permissionSections }
+        .formStyle(.grouped)
+        .tabItem { Label("General", systemImage: "gearshape") }
+      Form { microphoneSections }
+        .formStyle(.grouped)
+        .tabItem { Label("Microphone", systemImage: "mic") }
+      Form { modelSections }
+        .formStyle(.grouped)
+        .tabItem { Label("Model", systemImage: "sparkles") }
     }
-    .formStyle(.grouped)
-    .frame(width: 480)
+    .frame(minWidth: 560, idealWidth: 720, maxWidth: .infinity,
+           minHeight: 420, idealHeight: 620, maxHeight: .infinity)
     .task {
       supported = await Transcriber.supportedLocales()
       installed = await Transcriber.installedLocales()

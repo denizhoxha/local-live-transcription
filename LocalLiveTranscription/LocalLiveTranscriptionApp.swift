@@ -234,7 +234,9 @@ struct LocalLiveTranscriptionApp: App {
     Window("Local Live Transcription Settings", id: "settings") {
       SettingsView(settings: settings)
     }
-    .windowResizability(.contentSize)
+    // Resizable in every direction, down to the content's minimum.
+    .windowResizability(.contentMinSize)
+    .defaultSize(width: 720, height: 620)
   }
 }
 

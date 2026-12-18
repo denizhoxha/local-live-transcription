@@ -18,7 +18,7 @@ BUNDLE=io.github.denizhoxha.LocalLiveTranscription
 
 ## 0. Microphone
 
-Open **Settings… › Microphone test**, choose the microphone you use for calls,
+Open **Settings… › Microphone**, choose the microphone you use for calls,
 press **Test Microphone** and say a sentence.
 
 Expected: the level bar moves, the sentence appears, and the result reads
@@ -167,7 +167,7 @@ Expected: exactly one file, `LocalLiveTranscription/ModelConnection.swift`.
 All network code is there, and every request in it goes to the base URL from
 Settings.
 
-Dynamic checks, with **Settings… › Model connection › Base URL** empty, while
+Dynamic checks, with **Settings… › Model › Base URL** empty, while
 a call is being transcribed (test 1.2–1.3):
 
 ```bash
@@ -200,6 +200,33 @@ python3 Tests/mock-model-server.py
 | 7.c | Turn on **Name calls automatically when they end** and transcribe a short call. | The log shows `naming: asking the model` then `naming: call renamed`. |
 | 7.d | Base URL `https://example.com/v1` with **Allow a server on another computer** off, then repeat 7.c. | The log shows `naming failed: example.com is another computer…`. Nothing is sent and the call keeps its date-and-time name. |
 | 7.e | Stop the mock server and repeat 7.b. | "Could not reach the server…" under the call's title. The call is not renamed. |
+
+### Key helper
+
+Put this in the scripts folder (**Settings… › Model › Open Scripts Folder**)
+as `mock-helper.sh` and make it executable. It hands out a new token on every
+run, with the base URL:
+
+```bash
+#!/bin/sh
+n=$(( $(cat /tmp/helper-count 2>/dev/null || echo 0) + 1 )); echo $n > /tmp/helper-count
+echo "{\"token\": \"test-token-$n\", \"base_url\": \"http://127.0.0.1:8765/v1\"}"
+```
+
+Start the mock server so that it accepts only the second token:
+
+```bash
+rm -f /tmp/helper-count; MOCK_TOKEN=test-token-2 python3 Tests/mock-model-server.py
+```
+
+| # | Step | Expected |
+|---|---|---|
+| 7.f | Base URL empty, **Key helper** `mock-helper.sh`, model `mock-a`. Press **Test Connection**. | "The model answered. The connection works." The server prints `401 for Bearer test-token-1`, then a `POST` with `Bearer test-token-2`: the script was run again after the refusal. `/tmp/helper-count` contains `2`. |
+| 7.g | Press **Test Connection** again within five minutes. | One `POST` with `Bearer test-token-2`; the count stays `2`, the result was reused. |
+| 7.h | Make the script print a line before the JSON. Quit and reopen the app, then **Test Connection**. | "The key helper printed something besides the key…" The server prints nothing. |
+| 7.i | Enter a name that is not in the folder. | "There is no script named … in the scripts folder." |
+
+Delete `mock-helper.sh` from the scripts folder afterwards.
 
 7.c without clicking: `open "$APP" --args -startNow YES -endOfCall stop -modelBaseURL http://127.0.0.1:8765/v1 -modelID mock-a -autoName YES`, then `say` a sentence and run `swift Tests/hold-mic.swift 4`.
 

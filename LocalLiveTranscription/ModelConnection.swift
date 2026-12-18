@@ -14,6 +14,9 @@ struct ModelConnection {
   /// Off by default: only a server on this Mac is accepted, so transcript text
   /// cannot leave the machine unless the user says so.
   var allowRemote: Bool
+  /// Name of a script that supplies the key, and optionally the base URL, in
+  /// place of the two fields above. See `KeyHelper`.
+  var helper: String = ""
 
   struct Failure: LocalizedError {
     let message: String
@@ -21,7 +24,22 @@ struct ModelConnection {
     var errorDescription: String? { message }
   }
 
-  var configured: Bool { !baseURL.trimmingCharacters(in: .whitespaces).isEmpty }
+  var usesHelper: Bool { !helper.trimmingCharacters(in: .whitespaces).isEmpty }
+
+  var configured: Bool { usesHelper || !baseURL.trimmingCharacters(in: .whitespaces).isEmpty }
+
+  /// Where to connect and what to present: from the helper when there is
+  /// one, otherwise from the settings. A helper may leave the base URL out,
+  /// in which case the one in the settings is used.
+  private func credentials(fresh: Bool = false) async throws -> (base: String, key: String) {
+    guard usesHelper else { return (baseURL, apiKey) }
+    let out = try await KeyHelperCache.shared.output(for: helper.trimmingCharacters(in: .whitespaces), fresh: fresh)
+    let base = out.baseURL ?? baseURL
+    guard !base.trimmingCharacters(in: .whitespaces).isEmpty else {
+      throw Failure("The key helper returned no base URL and none is set in Settings.")
+    }
+    return (base, out.token)
+  }
 
   /// True for addresses that are this Mac itself.
   static func isThisMac(_ host: String) -> Bool {
@@ -29,8 +47,8 @@ struct ModelConnection {
     return h == "localhost" || h == "::1" || h.hasPrefix("127.") || h.hasSuffix(".localhost")
   }
 
-  private func endpoint(_ path: String) throws -> URL {
-    var text = baseURL.trimmingCharacters(in: .whitespaces)
+  private func endpoint(_ path: String, base: String) throws -> URL {
+    var text = base.trimmingCharacters(in: .whitespaces)
     while text.hasSuffix("/") { text.removeLast() }
     guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
           scheme == "http" || scheme == "https", let host = url.host, !host.isEmpty
@@ -44,33 +62,45 @@ struct ModelConnection {
     return url.appendingPathComponent(path)
   }
 
-  private func request(_ path: String, body: Data? = nil) throws -> URLRequest {
-    var r = URLRequest(url: try endpoint(path))
+  private func request(_ path: String, body: Data?, base: String, key: String) throws -> URLRequest {
+    var r = URLRequest(url: try endpoint(path, base: base))
     r.timeoutInterval = 90
     r.httpMethod = body == nil ? "GET" : "POST"
     r.httpBody = body
     if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-    if !apiKey.isEmpty { r.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+    if !key.isEmpty {
+      // Both headers, as Claude Code sends a helper's value, so it works
+      // whichever one the server or gateway reads.
+      r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+      r.setValue(key, forHTTPHeaderField: "x-api-key")
+    }
     return r
   }
 
   /// No cookies, no cache, nothing kept between requests.
   private static let session = URLSession(configuration: .ephemeral)
 
-  private func send(_ request: URLRequest) async throws -> Data {
-    let (data, response): (Data, URLResponse)
-    do { (data, response) = try await ModelConnection.session.data(for: request) }
-    catch { throw Failure("Could not reach the server: \(error.localizedDescription)") }
-    guard let http = response as? HTTPURLResponse else { throw Failure("The server gave no HTTP answer.") }
-    guard (200..<300).contains(http.statusCode) else {
-      throw Failure("The server answered \(http.statusCode)\(http.statusCode == 401 ? " (check the API key)" : "").")
+  private func send(_ path: String, body: Data? = nil) async throws -> Data {
+    var refreshed = false
+    while true {
+      let (base, key) = try await credentials(fresh: refreshed)
+      let (data, response): (Data, URLResponse)
+      do { (data, response) = try await ModelConnection.session.data(for: try request(path, body: body, base: base, key: key)) }
+      catch let failure as Failure { throw failure }
+      catch { throw Failure("Could not reach the server: \(error.localizedDescription)") }
+      guard let http = response as? HTTPURLResponse else { throw Failure("The server gave no HTTP answer.") }
+      if (200..<300).contains(http.statusCode) { return data }
+      let refused = http.statusCode == 401 || http.statusCode == 403
+      // A refused token from the helper may simply have expired: run the
+      // helper again and try once more.
+      if refused, usesHelper, !refreshed { refreshed = true; continue }
+      throw Failure("The server answered \(http.statusCode)\(refused ? (usesHelper ? " (the key helper's token was refused)" : " (check the API key)") : "").")
     }
-    return data
   }
 
   /// The model IDs the server offers.
   func models() async throws -> [String] {
-    let data = try await send(try request("models"))
+    let data = try await send("models")
     struct Listing: Decodable { struct Item: Decodable { let id: String }; let data: [Item] }
     guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else {
       throw Failure("The server's model list could not be read.")
@@ -88,7 +118,7 @@ struct ModelConnection {
       "max_tokens": 2000,
       "stream": false,
     ]
-    let data = try await send(try request("chat/completions", body: JSONSerialization.data(withJSONObject: payload)))
+    let data = try await send("chat/completions", body: JSONSerialization.data(withJSONObject: payload))
     struct Reply: Decodable {
       struct Choice: Decodable { struct Message: Decodable { let content: String? }; let message: Message }
       let choices: [Choice]

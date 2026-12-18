@@ -55,6 +55,10 @@ final class AppSettings: ObservableObject {
     didSet { if modelAPIKey != oldValue { keySaved = KeyStore.write(modelAPIKey) } }
   }
   @Published private(set) var keySaved = true
+  /// A script that supplies the key (and optionally the base URL) instead.
+  @Published var modelKeyHelper: String {
+    didSet { UserDefaults.standard.set(modelKeyHelper, forKey: Keys.modelKeyHelper) }
+  }
   @Published var modelAllowRemote: Bool {
     didSet { UserDefaults.standard.set(modelAllowRemote, forKey: Keys.modelAllowRemote) }
   }
@@ -64,7 +68,8 @@ final class AppSettings: ObservableObject {
   }
 
   var connection: ModelConnection {
-    ModelConnection(baseURL: modelBaseURL, model: modelID, apiKey: modelAPIKey, allowRemote: modelAllowRemote)
+    ModelConnection(baseURL: modelBaseURL, model: modelID, apiKey: modelAPIKey, allowRemote: modelAllowRemote,
+                    helper: modelKeyHelper)
   }
 
   /// What to do when a call starts, that is, when another app begins using
@@ -107,6 +112,7 @@ final class AppSettings: ObservableObject {
     static let minimumLoudness = "minimumLoudness"
     static let modelBaseURL = "modelBaseURL"
     static let modelID = "modelID"
+    static let modelKeyHelper = "modelKeyHelper"
     static let modelAllowRemote = "modelAllowRemote"
     static let autoName = "autoName"
     static let startOfCall = "startOfCall"
@@ -125,6 +131,7 @@ final class AppSettings: ObservableObject {
     endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .ask
     modelBaseURL = UserDefaults.standard.string(forKey: Keys.modelBaseURL) ?? ""
     modelID = UserDefaults.standard.string(forKey: Keys.modelID) ?? ""
+    modelKeyHelper = UserDefaults.standard.string(forKey: Keys.modelKeyHelper) ?? ""
     modelAllowRemote = UserDefaults.standard.bool(forKey: Keys.modelAllowRemote)
     autoName = UserDefaults.standard.bool(forKey: Keys.autoName)
     modelAPIKey = KeyStore.read()

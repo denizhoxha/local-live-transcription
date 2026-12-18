@@ -104,7 +104,7 @@ The app does not ask for **Speech Recognition**. That permission, with its
 recogniser; the on-device one used here works without it.
 
 If you declined a prompt, switch the app on in the pane above, or use
-**Settings… › Permissions › Ask Again** from the app's menu. If "Others" never
+**Settings… › General › Permissions › Ask Again** from the app's menu. If "Others" never
 appears in transcripts, the system-audio permission is the one that is missing.
 
 ## Use
@@ -155,14 +155,14 @@ appears in transcripts, the system-audio permission is the one that is missing.
 side. The microphone is released completely and only **Others** is written. It
 can be switched during a call and is remembered.
 
-To check your side before a call, open **Settings… › Microphone test**, pick a
+To check your side before a call, open **Settings… › Microphone › Microphone test**, pick a
 microphone and press **Test Microphone**. It shows the input level and what it
 hears you say for up to 15 seconds, and saves nothing.
 
 ### Naming calls with a model (optional)
 
 A call's file is named by date and time. To get a descriptive name as well,
-open **Settings… › Model connection**:
+open **Settings… › Model**:
 
 | Field | What to enter |
 |---|---|
@@ -185,9 +185,58 @@ is never sent, and nothing is sent to anyone else. If the server is on
 another computer, the transcript leaves this Mac; that is why it needs the
 extra switch.
 
+#### A script that supplies the key
+
+For a key that rotates, or lives in a vault or behind a sign-in command, the
+**Key helper** field takes a script instead of a fixed key. It works like
+Claude Code's [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper):
+the script prints the credential to standard output and nothing else.
+
+It may print the token alone:
+
+```bash
+#!/bin/sh
+security find-generic-password -s my-model-server -w
+```
+
+or JSON with the token and, optionally, the base URL (an addition to what
+Claude Code's helper does):
+
+```bash
+#!/bin/sh
+echo '{"token": "'"$(vault kv get -field=api_key secret/llm)"'", "base_url": "https://llm.example.com/v1"}'
+```
+
+To set it up:
+
+1. In **Settings… › Model**, press **Open Scripts Folder**. It opens
+   `~/Library/Application Scripts/io.github.denizhoxha.LocalLiveTranscription`.
+2. Put the script there and make it executable (`chmod +x get-key.sh`). To
+   use a binary or a script that lives elsewhere, put a one-line script
+   there that calls it.
+3. Enter the script's name in **Key helper**, or pick it with **Choose**.
+4. Press **Test Connection**.
+
+How it behaves:
+
+- The script's token replaces the **API key** field. A base URL from the
+  script replaces the **Base URL** field; without one, the field is used.
+- The result is reused for five minutes, then the script runs again. It also
+  runs again when the server answers 401 or 403, and the request is retried
+  once.
+- The token is sent as both `Authorization: Bearer` and `x-api-key`.
+- If the script fails, takes more than 20 seconds, prints nothing, or prints
+  anything besides the token or the JSON, no request is sent and the error
+  is shown.
+
+Why that folder: the app is sandboxed, and macOS lets a sandboxed app run
+outside scripts from this one folder only. The app cannot write to it, so
+nothing gets there unless you put it there. Scripts in it run with your full
+user rights, not the app's restricted ones.
+
 Everything the microphone hears is written as **Me**, including a voice in
 another room or a television next door. To keep those out, raise **Settings… ›
-Microphone sensitivity**. Sound quieter than the line on the level bar is
+Microphone › Microphone sensitivity**. Sound quieter than the line on the level bar is
 ignored. Run the microphone test to place the line: your voice should go past
 it, the background should stay under it. Set too high, your own quiet words
 are dropped. It is off by default.
@@ -223,6 +272,7 @@ Things worth knowing:
 | `TranscriptWriter.swift` | Appends each final line to the call's Markdown file. |
 | `Library.swift` | Lists the Markdown files in the transcripts folder and reads them back. |
 | `ModelConnection.swift` | The optional model connection that suggests call names. The only network code. |
+| `KeyHelper.swift` | Runs the user's key helper script and reads the token (and base URL) it prints. |
 | `MainView.swift`, `Views.swift` | The window: sidebar of calls, live transcript, stored call. |
 | `LocalLiveTranscriptionApp.swift` | Menu-bar item and the start/stop logic, manual and automatic. |
 
