@@ -24,6 +24,16 @@ press **Test Microphone** and say a sentence.
 Expected: the level bar moves, the sentence appears, and the result reads
 "<microphone> works." A silent or virtual device reports "No sound at all".
 
+### Choosing the microphone
+
+| # | Step | Expected |
+|---|---|---|
+| 0.e | Connect a headset while **Settings… › Microphone** is open. | Within a couple of seconds it appears in **Use for Me** and in the test's list. |
+| 0.f | **Use for Me** on *Automatic*. Start a call in an app that uses the headset and speak. | Hovering over the **Me** meter names the headset; your words appear as **Me**. |
+| 0.g | Choose the Mac's own microphone in **Use for Me** during that call and speak. | The meter's tooltip changes to that microphone within a moment; your words still appear. |
+| 0.h | Mute yourself in the call app with a headset that mutes in hardware. | After about 15 s: "No sound from the microphone … If you are muted in the call, that is expected…". Unmute and speak: the warning goes away. |
+| 0.i | Disconnect the chosen microphone. | The app falls back to the automatic choice; the picker shows *Not connected*. |
+
 ### Sensitivity
 
 | # | Step | Expected |

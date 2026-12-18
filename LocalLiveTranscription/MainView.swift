@@ -76,7 +76,7 @@ struct MainView: View {
           else if transcriber.state == .active, !transcriber.hasCallChannel {
             Warning(text: "No call channel: only your side is being transcribed.")
           } else if transcriber.microphoneSilent {
-            Warning(text: "No sound from the microphone \(transcriber.microphoneName). Your side is not being transcribed.")
+            Warning(text: "No sound from the microphone \(transcriber.microphoneName). If you are muted in the call, that is expected: many headsets switch their microphone off. Otherwise choose another microphone in Settings.")
           } else if transcriber.callChannelSilent {
             Warning(text: "No audio is coming from the call. Check the System Audio Recording Only permission.")
           }

@@ -153,6 +153,20 @@ struct SettingsView: View {
   }
 
   @ViewBuilder private var microphoneSections: some View {
+      Section("Microphone") {
+        Picker("Use for Me", selection: $settings.microphoneUID) {
+          Text("Automatic (the one the call uses)").tag("")
+          ForEach(devices) { device in Text(device.name).tag(device.uid) }
+          if !settings.microphoneUID.isEmpty, !devices.contains(where: { $0.uid == settings.microphoneUID }) {
+            Text("Not connected").tag(settings.microphoneUID)
+          }
+        }
+        Text(settings.microphoneUID.isEmpty
+             ? "The app listens to whichever microphone the call app has open, and follows it if that changes."
+             : "This microphone is used whenever it is connected. While it is not, the automatic choice applies.")
+          .font(.caption).foregroundStyle(.tertiary)
+      }
+
       Section("Microphone sensitivity") {
         Slider(value: $settings.minimumLoudness, in: AppSettings.loudnessRange) {
           Text("Ignore sound quieter than")
@@ -226,14 +240,21 @@ struct SettingsView: View {
       supported = await Transcriber.supportedLocales()
       installed = await Transcriber.installedLocales()
     }
-    .onAppear {
-      devices = Audio.inputs().filter { !$0.isOurs }
-      if !devices.contains(where: { $0.uid == testDevice }) {
-        testDevice = Audio.microphone()?.uid ?? devices.first?.uid ?? ""
-      }
+    .onAppear { refreshDevices() }
+    // Headsets come and go while the window is open.
+    .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+      if !micTest.running { refreshDevices() }
     }
     .onChange(of: settings.minimumLoudness, initial: true) { _, level in micTest.loudness.setMinimum(meter: level) }
     .onDisappear { Task { await micTest.stop() } }
+  }
+
+  private func refreshDevices() {
+    let now = Audio.inputs().filter { !$0.isOurs }
+    if now != devices { devices = now }
+    if !devices.contains(where: { $0.uid == testDevice }) {
+      testDevice = Audio.microphone(preferred: settings.microphoneUID)?.uid ?? devices.first?.uid ?? ""
+    }
   }
 
   /// The saved language is always offered, even before the list has loaded.

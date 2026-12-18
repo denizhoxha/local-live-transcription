@@ -270,6 +270,22 @@ During a call the app records from the microphone the call app has open, not
 from the system default. If that microphone delivers no sound, the window says
 so and names it.
 
+With more than one headset, or when the automatic choice is wrong, pick the
+microphone yourself in **Settings… › Microphone › Use for Me**. That one is
+used whenever it is connected; while it is not, the automatic choice applies.
+Hovering over the **Me** level meter during a call shows which microphone is
+in use.
+
+Two things about headsets:
+
+- **Muted in the call usually means silent here too.** Many headsets (Jabra,
+  Poly and others) switch their microphone off in hardware when the call app
+  mutes you. The app then hears nothing and says "No sound from the
+  microphone". That is expected, and it ends when you unmute.
+- **The voice need not be on the first channel.** Some headsets and audio
+  interfaces deliver it on a second channel or in a second stream. The app
+  listens to whichever channel carries sound.
+
 Things worth knowing:
 
 - With automatic start, anything that opens a microphone counts as a "call":

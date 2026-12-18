@@ -272,6 +272,7 @@ struct RecordingBar: View {
         LevelMeter(level: transcriber.level[speaker] ?? 0)
         Text(speaker.rawValue).font(.caption2).foregroundStyle(.tertiary)
       }
+      .help(speaker == .me ? "Microphone: \(transcriber.microphoneName)" : "Everything the Mac plays")
       if speaker == .me && transcriber.micGated {
         Image(systemName: "mic.slash.fill")
           .font(.caption2).foregroundStyle(.orange)

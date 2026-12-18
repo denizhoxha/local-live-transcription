@@ -56,6 +56,7 @@ final class AppModel: ObservableObject {
       self.reconcile()
     }
     settings.$muteMe.sink { [weak self] muted in self?.transcriber.muteMe = muted }.store(in: &links)
+    settings.$microphoneUID.sink { [weak self] uid in self?.transcriber.preferredMicrophone = uid }.store(in: &links)
     settings.$minimumLoudness.sink { [weak self] level in
       self?.transcriber.loudness.setMinimum(meter: level)
     }.store(in: &links)

@@ -42,6 +42,12 @@ final class AppSettings: ObservableObject {
     openAtLogin = SMAppService.mainApp.status == .enabled
   }
 
+  /// UID of the microphone to use for "Me". Empty means automatic: whichever
+  /// input the call app has open.
+  @Published var microphoneUID: String {
+    didSet { UserDefaults.standard.set(microphoneUID, forKey: Keys.microphoneUID) }
+  }
+
   // The optional model connection, used only to suggest names for calls.
   // Empty base URL means there is no connection and nothing is ever sent.
   @Published var modelBaseURL: String {
@@ -110,6 +116,7 @@ final class AppSettings: ObservableObject {
     static let locale = "locale"
     static let muteMe = "muteMe"
     static let minimumLoudness = "minimumLoudness"
+    static let microphoneUID = "microphoneUID"
     static let modelBaseURL = "modelBaseURL"
     static let modelID = "modelID"
     static let modelKeyHelper = "modelKeyHelper"
@@ -124,6 +131,7 @@ final class AppSettings: ObservableObject {
   init() {
     locale = UserDefaults.standard.string(forKey: Keys.locale) ?? AppSettings.defaultLocale
     muteMe = UserDefaults.standard.bool(forKey: Keys.muteMe)
+    microphoneUID = UserDefaults.standard.string(forKey: Keys.microphoneUID) ?? ""
     let loudness = UserDefaults.standard.double(forKey: Keys.minimumLoudness)
     minimumLoudness = min(max(loudness, AppSettings.loudnessRange.lowerBound), AppSettings.loudnessRange.upperBound)
     startOfCall = UserDefaults.standard.string(forKey: Keys.startOfCall).flatMap(StartOfCall.init)

@@ -126,8 +126,12 @@ enum Audio {
   /// - otherwise `current`, if there is one
   /// - otherwise the system default, unless it is borrowed or virtual
   /// - otherwise the Mac's own microphone, by transport type rather than by name
-  static func microphone(current: AudioDeviceID? = nil) -> Device? {
+  ///
+  /// All of that is the automatic choice. A microphone picked in Settings
+  /// (`preferred`, a device UID) wins whenever it is connected.
+  static func microphone(current: AudioDeviceID? = nil, preferred: String = "") -> Device? {
     let candidates = inputs().filter { !$0.isOurs }
+    if !preferred.isEmpty, let chosen = candidates.first(where: { $0.uid == preferred }) { return chosen }
     let inUse = candidates.filter { $0.id != current && isRunning($0.id) }
     if let active = inUse.first(where: { !$0.isBorrowed }) ?? inUse.first { return active }
     if let current, let same = candidates.first(where: { $0.id == current }) { return same }

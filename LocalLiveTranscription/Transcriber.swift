@@ -91,6 +91,14 @@ final class Transcriber: ObservableObject {
   }
   var microphoneName: String { micDevice }
 
+  /// UID of the microphone picked in Settings; empty follows the call.
+  var preferredMicrophone = "" {
+    didSet {
+      guard preferredMicrophone != oldValue, state == .active, mic != nil, !muteMe else { return }
+      startMicrophoneEngine()
+    }
+  }
+
   var elapsed: String {
     guard let started = startedAt else { return "00:00" }
     let s = Int(Date().timeIntervalSince(started))
@@ -270,7 +278,7 @@ final class Transcriber: ObservableObject {
     stopMicrophoneEngine()
     guard let channel = mic else { return }
     guard !muteMe else { micDeviceID = nil; micDevice = "muted"; return }
-    guard let chosen = Audio.microphone(current: micDeviceID) else { problem = "No microphone found."; return }
+    guard let chosen = Audio.microphone(current: micDeviceID, preferred: preferredMicrophone) else { problem = "No microphone found."; return }
 
     // The chosen device first; if it refuses, any other input is better than
     // no microphone at all.
@@ -309,7 +317,8 @@ final class Transcriber: ObservableObject {
     guard micDeviceID != nil else { startMicrophoneEngine(); return }   // nothing open yet: keep trying
     let quiet = lastSound[.me].map { Date().timeIntervalSince($0) > 6 }
       ?? (Date().timeIntervalSince(micStarted) > 6)
-    guard quiet, let better = Audio.microphone(current: micDeviceID), better.id != micDeviceID else { return }
+    guard quiet, let better = Audio.microphone(current: micDeviceID, preferred: preferredMicrophone),
+          better.id != micDeviceID else { return }
     startMicrophoneEngine()
   }
 
