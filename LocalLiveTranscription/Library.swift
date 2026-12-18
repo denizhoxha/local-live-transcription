@@ -9,6 +9,8 @@ import AppKit
 @MainActor
 final class Library: ObservableObject {
   @Published private(set) var calls: [Call] = []
+  /// Bumped when a summary file is written, so views read it again.
+  @Published private(set) var summariesChanged = 0
 
   private let settings: AppSettings
   private var watching: AnyCancellable?
@@ -32,7 +34,7 @@ final class Library: ObservableObject {
     let urls = (try? FileManager.default.contentsOfDirectory(at: settings.outputFolder,
                 includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
     calls = urls
-      .filter { $0.pathExtension == "md" }
+      .filter { $0.pathExtension == "md" && !$0.lastPathComponent.hasSuffix(Library.summarySuffix) }
       .map { url in
         let base = url.deletingPathExtension().lastPathComponent
         let (date, name) = Library.parse(base, url: url)
@@ -103,6 +105,41 @@ final class Library: ObservableObject {
     }
   }
 
+  // MARK: Summaries
+
+  /// A summary lives beside its transcript: `<same name>.summary.md`.
+  static let summarySuffix = ".summary.md"
+
+  func summaryURL(_ c: Call) -> URL {
+    c.url.deletingLastPathComponent().appendingPathComponent(c.id + Library.summarySuffix)
+  }
+
+  func summaryText(_ c: Call) -> String? {
+    try? String(contentsOf: summaryURL(c), encoding: .utf8)
+  }
+
+  /// Asks the connected model for a summary in the profile's parts and
+  /// stores it. The transcript text goes to the server set in Settings and
+  /// nowhere else. An earlier summary of the call is replaced.
+  func summarize(_ c: Call, profile: SummaryProfile) async throws {
+    let transcript = lines(c).map { "[\($0.shortTime)] \($0.speaker.rawValue): \($0.text)" }.joined(separator: "\n")
+    guard !transcript.isEmpty else { throw ModelConnection.Failure("This call has no text to summarize.") }
+    let body = try await settings.connection.summary(ofTranscript: transcript, profile: profile)
+    // The call may have been renamed while the model was working.
+    let now = calls.first { $0.id.hasPrefix(c.id.prefix(19)) && $0.date == c.date } ?? c
+    do {
+      try (Summary.header(profile: profile.name) + "\n\n" + body + "\n")
+        .write(to: summaryURL(now), atomically: true, encoding: .utf8)
+    } catch { throw ModelConnection.Failure("Could not save the summary: \(error.localizedDescription)") }
+    summariesChanged += 1
+  }
+
+  func toggleTask(_ c: Call, line: Int) {
+    guard let text = summaryText(c) else { return }
+    try? Summary.toggling(line: line, in: text).write(to: summaryURL(c), atomically: true, encoding: .utf8)
+    summariesChanged += 1
+  }
+
   /// Renaming keeps the date and time at the front of the file name.
   @discardableResult
   func rename(_ c: Call, to newName: String) -> Bool {
@@ -114,6 +151,10 @@ final class Library: ObservableObject {
     let destination = c.url.deletingLastPathComponent().appendingPathComponent("\(base).md")
     guard !FileManager.default.fileExists(atPath: destination.path) else { return false }
     let moved = (try? FileManager.default.moveItem(at: c.url, to: destination)) != nil
+    if moved {
+      try? FileManager.default.moveItem(at: summaryURL(c),
+        to: destination.deletingLastPathComponent().appendingPathComponent(base + Library.summarySuffix))
+    }
     reload()
     return moved
   }
@@ -121,6 +162,7 @@ final class Library: ObservableObject {
   /// Deleting means the Trash, not destruction.
   func delete(_ c: Call) {
     try? FileManager.default.trashItem(at: c.url, resultingItemURL: nil)
+    try? FileManager.default.trashItem(at: summaryURL(c), resultingItemURL: nil)
     reload()
   }
 

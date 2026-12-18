@@ -243,6 +243,8 @@ struct SettingsView: View {
       Form { modelSections }
         .formStyle(.grouped)
         .tabItem { Label("Model", systemImage: "sparkles") }
+      ProfilesView(settings: settings)
+        .tabItem { Label("Profiles", systemImage: "list.bullet.rectangle") }
     }
     .frame(minWidth: 560, idealWidth: 720, maxWidth: .infinity,
            minHeight: 420, idealHeight: 620, maxHeight: .infinity)

@@ -134,6 +134,21 @@ final class AppSettings: ObservableObject {
     didSet { UserDefaults.standard.set(endOfCall.rawValue, forKey: Keys.endOfCall) }
   }
 
+  // Summaries: what they contain is a profile; which one is used unless
+  // another is picked, and whether a call is summarized when it ends.
+  @Published var profiles: [SummaryProfile] {
+    didSet { UserDefaults.standard.set(try? JSONEncoder().encode(profiles), forKey: Keys.profiles) }
+  }
+  @Published var defaultProfileID: String {
+    didSet { UserDefaults.standard.set(defaultProfileID, forKey: Keys.defaultProfile) }
+  }
+  @Published var autoSummarize: Bool {
+    didSet { UserDefaults.standard.set(autoSummarize, forKey: Keys.autoSummarize) }
+  }
+  var defaultProfile: SummaryProfile? {
+    profiles.first { $0.id == defaultProfileID } ?? profiles.first
+  }
+
   /// The chosen output folder, or nil while the fallback is in use.
   @Published private(set) var chosenFolder: URL?
 
@@ -147,6 +162,9 @@ final class AppSettings: ObservableObject {
     static let modelKeyHelper = "modelKeyHelper"
     static let modelAllowRemote = "modelAllowRemote"
     static let autoName = "autoName"
+    static let profiles = "summaryProfiles"
+    static let defaultProfile = "defaultSummaryProfile"
+    static let autoSummarize = "autoSummarize"
     static let startOfCall = "startOfCall"
     static let autoStart = "autoStart"   // the on/off setting this replaced
     static let endOfCall = "endOfCall"
@@ -173,6 +191,11 @@ final class AppSettings: ObservableObject {
     modelKeyHelper = UserDefaults.standard.string(forKey: Keys.modelKeyHelper) ?? ""
     modelAllowRemote = UserDefaults.standard.bool(forKey: Keys.modelAllowRemote)
     autoName = UserDefaults.standard.bool(forKey: Keys.autoName)
+    let saved = UserDefaults.standard.data(forKey: Keys.profiles)
+      .flatMap { try? JSONDecoder().decode([SummaryProfile].self, from: $0) }
+    profiles = saved ?? SummaryProfile.starters
+    defaultProfileID = UserDefaults.standard.string(forKey: Keys.defaultProfile) ?? ""
+    autoSummarize = UserDefaults.standard.bool(forKey: Keys.autoSummarize)
     modelAPIKey = KeyStore.read()
     chosenFolder = AppSettings.resolveBookmark()
   }

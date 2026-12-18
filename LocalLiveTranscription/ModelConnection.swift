@@ -62,9 +62,9 @@ struct ModelConnection {
     return url.appendingPathComponent(path)
   }
 
-  private func request(_ path: String, body: Data?, base: String, key: String) throws -> URLRequest {
+  private func request(_ path: String, body: Data?, base: String, key: String, timeout: TimeInterval) throws -> URLRequest {
     var r = URLRequest(url: try endpoint(path, base: base))
-    r.timeoutInterval = 90
+    r.timeoutInterval = timeout
     r.httpMethod = body == nil ? "GET" : "POST"
     r.httpBody = body
     if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
@@ -80,12 +80,12 @@ struct ModelConnection {
   /// No cookies, no cache, nothing kept between requests.
   private static let session = URLSession(configuration: .ephemeral)
 
-  private func send(_ path: String, body: Data? = nil) async throws -> Data {
+  private func send(_ path: String, body: Data? = nil, timeout: TimeInterval = 90) async throws -> Data {
     var refreshed = false
     while true {
       let (base, key) = try await credentials(fresh: refreshed)
       let (data, response): (Data, URLResponse)
-      do { (data, response) = try await ModelConnection.session.data(for: try request(path, body: body, base: base, key: key)) }
+      do { (data, response) = try await ModelConnection.session.data(for: try request(path, body: body, base: base, key: key, timeout: timeout)) }
       catch let failure as Failure { throw failure }
       catch { throw Failure("Could not reach the server: \(error.localizedDescription)") }
       guard let http = response as? HTTPURLResponse else { throw Failure("The server gave no HTTP answer.") }
@@ -108,17 +108,17 @@ struct ModelConnection {
     return listing.data.map(\.id).sorted()
   }
 
-  private func chat(system: String, user: String) async throws -> String {
+  private func chat(system: String, user: String, maxTokens: Int = 2000, timeout: TimeInterval = 90) async throws -> String {
     guard !model.trimmingCharacters(in: .whitespaces).isEmpty else { throw Failure("Choose a model first.") }
     let payload: [String: Any] = [
       "model": model.trimmingCharacters(in: .whitespaces),
       "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
       "temperature": 0.2,
       // Generous: reasoning models spend tokens thinking before they answer.
-      "max_tokens": 2000,
+      "max_tokens": maxTokens,
       "stream": false,
     ]
-    let data = try await send("chat/completions", body: JSONSerialization.data(withJSONObject: payload))
+    let data = try await send("chat/completions", body: JSONSerialization.data(withJSONObject: payload), timeout: timeout)
     struct Reply: Decodable {
       struct Choice: Decodable { struct Message: Decodable { let content: String? }; let message: Message }
       let choices: [Choice]
@@ -147,6 +147,29 @@ struct ModelConnection {
     return title
   }
 
+  /// A summary of the transcript, as Markdown, in the parts the profile asks
+  /// for. Summaries are long answers and local models are slow, so the wait
+  /// is longer than for a name.
+  func summary(ofTranscript transcript: String, profile: SummaryProfile) async throws -> String {
+    let answer = try await chat(system: profile.prompt,
+                                user: ModelConnection.shorten(transcript, head: 60_000, tail: 20_000),
+                                maxTokens: 6000, timeout: 600)
+    let text = Summary.tidy(answer)
+    guard !Summary.parse(text).sections.isEmpty else { throw Failure("The model answered with nothing usable as a summary.") }
+    return text
+  }
+
+  /// Reasoning models may put their thinking in front of the answer.
+  static func withoutThinking(_ answer: String) -> String {
+    var text = answer
+    while let open = text.range(of: "<think>") {
+      if let close = text.range(of: "</think>", range: open.upperBound..<text.endIndex) {
+        text.removeSubrange(open.lowerBound..<close.upperBound)
+      } else { text.removeSubrange(open.lowerBound..<text.endIndex) }
+    }
+    return text
+  }
+
   /// Long calls are cut to their beginning and end: enough to name them, and
   /// it keeps the request inside small models' context windows.
   static func shorten(_ text: String, head: Int = 8000, tail: Int = 4000) -> String {
@@ -156,13 +179,7 @@ struct ModelConnection {
 
   /// Turns a model's answer into something fit for a file name.
   static func clean(_ answer: String) -> String {
-    var text = answer
-    // Reasoning models may put their thinking in front of the answer.
-    while let open = text.range(of: "<think>") {
-      if let close = text.range(of: "</think>", range: open.upperBound..<text.endIndex) {
-        text.removeSubrange(open.lowerBound..<close.upperBound)
-      } else { text.removeSubrange(open.lowerBound..<text.endIndex) }
-    }
+    let text = withoutThinking(answer)
     var line = text.split(whereSeparator: \.isNewline)
       .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
     let decoration = CharacterSet(charactersIn: " \t\"'“”‘’«»*#`_.-")

@@ -22,6 +22,14 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.refused(): return
         print("POST", self.path, "model", body["model"], "auth", self.headers.get("Authorization"), "user message:", repr(body["messages"][1]["content"][:200]), flush=True)
+        system = body["messages"][0]["content"]
+        if "summarize" in system:
+            # Echo the parts asked for, so the test can see the profile was used.
+            parts = [l[3:] for l in system.splitlines() if l.startswith("## ")]
+            text = "<think>let me think</think>\nHere is the summary:\n" + "\n".join(
+                "## %s\n- [00:00:01] Mock point about %s\n- [ ] Mock task for %s (Me)" % (p, p.lower(), p.lower()) for p in parts)
+            print("summary asked with parts:", parts, flush=True)
+            self.out({"choices":[{"message":{"role":"assistant","content":text}}]}); return
         self.out({"choices":[{"message":{"role":"assistant","content":"<think>let me think</think>\n\n**Title: \"Mock Named Call.\"**"}}]})
 class Server(HTTPServer):
     def server_bind(self):

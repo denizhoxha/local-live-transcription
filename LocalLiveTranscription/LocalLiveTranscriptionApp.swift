@@ -29,6 +29,7 @@ final class AppModel: ObservableObject {
   /// release means "the call is over". A transcript of something that never
   /// involved a call has no such moment and runs until Stop.
   private var callSeen = false
+  let compact = CompactPanel()             // the last lines, above the call app
   private let prompt = CallPrompt()        // "stop?" when a call ends
   private let startPrompt = CallPrompt()   // "start?" when a call begins
   private let joinPrompt = CallPrompt()    // "new transcript?" when a second app joins
@@ -45,6 +46,12 @@ final class AppModel: ObservableObject {
   }
 
   func start() {
+    // For the test plan: `-showCompact YES` opens the compact view at
+    // launch, `-showMain YES` the main window.
+    if UserDefaults.standard.bool(forKey: "showCompact") { toggleCompact() }
+    if UserDefaults.standard.bool(forKey: "showMain") {
+      Task { try? await Task.sleep(nanoseconds: 1_000_000_000); openMain?() }
+    }
     monitor.onChange = { [weak self] inUse in
       guard let self else { return }
       if inUse {
@@ -216,20 +223,42 @@ final class AppModel: ObservableObject {
     }
   }
 
-  /// With a model connection set up and automatic naming on, a finished call
-  /// is named from its transcript. Failure leaves the date-and-time name.
+  /// Opens the main window. Set by the menu-bar icon, because only a view
+  /// can open a window.
+  var openMain: (() -> Void)?
+
+  /// Shows or closes the compact view.
+  func toggleCompact() {
+    compact.toggle(transcriber: transcriber, settings: settings) { [weak self] in self?.openMain?() }
+  }
+
+  /// With a model connection set up, a finished call is named from its
+  /// transcript and summarized, each if its setting is on. Naming goes
+  /// first, so the summary lands beside the file's final name. Failure
+  /// leaves the date-and-time name, or no summary.
   private func nameAutomatically(_ file: URL) {
-    guard settings.autoName, settings.connection.configured else { return }
+    guard settings.connection.configured, settings.autoName || settings.autoSummarize else { return }
     Task {
       library.reload()
-      guard let call = library.calls.first(where: { $0.url.lastPathComponent == file.lastPathComponent }),
-            call.name.isEmpty else { return }
-      log.notice("naming: asking the model")
-      do {
-        try await library.suggestName(for: call)
-        log.notice("naming: call renamed")
-      } catch {
-        log.error("naming failed: \(error.localizedDescription, privacy: .public)")
+      guard var call = library.calls.first(where: { $0.url.lastPathComponent == file.lastPathComponent }) else { return }
+      if settings.autoName, call.name.isEmpty {
+        log.notice("naming: asking the model")
+        do {
+          try await library.suggestName(for: call)
+          log.notice("naming: call renamed")
+          call = library.calls.first { $0.date == call.date && $0.id.hasPrefix(call.id.prefix(19)) } ?? call
+        } catch {
+          log.error("naming failed: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+      if settings.autoSummarize, let profile = settings.defaultProfile {
+        log.notice("summary: asking the model")
+        do {
+          try await library.summarize(call, profile: profile)
+          log.notice("summary: saved")
+        } catch {
+          log.error("summary failed: \(error.localizedDescription, privacy: .public)")
+        }
       }
     }
   }
@@ -269,8 +298,7 @@ struct LocalLiveTranscriptionApp: App {
       MenuContent(transcriber: transcriber, settings: settings, model: model)
     } label: {
       // Filled while transcribing, outlined otherwise.
-      Image(systemName: transcriber.active ? "waveform.circle.fill" : "waveform.circle")
-        .accessibilityLabel(transcriber.active ? "Transcribing" : "Not transcribing")
+      MenuIcon(active: transcriber.active)
     }
 
     Window("Local Live Transcription", id: "main") {
@@ -285,6 +313,22 @@ struct LocalLiveTranscriptionApp: App {
     // Resizable in every direction, down to the content's minimum.
     .windowResizability(.contentMinSize)
     .defaultSize(width: 720, height: 620)
+  }
+}
+
+/// The menu-bar icon. It is the one view that exists from launch, so it
+/// also hands the app a way to open the main window from outside a view.
+struct MenuIcon: View {
+  let active: Bool
+  @Environment(\.openWindow) private var openWindow
+
+  var body: some View {
+    let _ = AppModel.shared.openMain = { [openWindow] in
+      openWindow(id: "main")
+      NSApp.activate(ignoringOtherApps: true)
+    }
+    Image(systemName: active ? "waveform.circle.fill" : "waveform.circle")
+      .accessibilityLabel(active ? "Transcribing" : "Not transcribing")
   }
 }
 
@@ -311,6 +355,9 @@ struct MenuContent: View {
     Toggle(isOn: $settings.muteMe) { Label("Mute Me", systemImage: "mic.slash") }
     Divider()
     Button { show("main") } label: { Label("Open Transcripts Window", systemImage: "text.bubble") }
+    Button { model.toggleCompact() } label: {
+      Label(model.compact.showing ? "Close Compact View" : "Show Compact View", systemImage: "pip")
+    }
     Button { NSWorkspace.shared.open(settings.outputFolder) } label: { Label("Open Transcripts Folder", systemImage: "folder") }
     Button { show("settings") } label: { Label("Settings…", systemImage: "gearshape") }
     Divider()

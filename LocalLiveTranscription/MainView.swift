@@ -12,6 +12,8 @@ struct MainView: View {
   @ObservedObject var settings: AppSettings
   @ObservedObject var model: AppModel
   @State private var selection: Call.ID?
+  @State private var finding = false
+  @ObservedObject private var compact = AppModel.shared.compact
 
   var body: some View {
     NavigationSplitView {
@@ -71,7 +73,9 @@ struct MainView: View {
     } detail: {
       if transcriber.active || transcriber.state == .stopping {
         VStack(spacing: 0) {
-          RecordingBar(transcriber: transcriber)
+          RecordingBar(transcriber: transcriber, settings: settings, compact: compact, finding: $finding) {
+            model.toggleCompact()
+          }
           if let p = transcriber.problem { Warning(text: p) }
           else if transcriber.state == .active, !transcriber.hasCallChannel {
             Warning(text: "No call channel: only your side is being transcribed.")
@@ -81,9 +85,7 @@ struct MainView: View {
             Warning(text: "No audio is coming from the call. Check the System Audio Recording Only permission.")
           }
           Divider()
-          ColumnHeaders()
-          Divider()
-          LiveTranscript(transcriber: transcriber)
+          LiveTranscript(transcriber: transcriber, finding: $finding)
         }
       } else if let id = selection, let call = library.calls.first(where: { $0.id == id }) {
         CallView(call: call, library: library)
@@ -97,11 +99,14 @@ struct MainView: View {
       }
     }
     .toolbar {
-      ToolbarItem(placement: .automatic) {
-        Toggle(isOn: $settings.muteMe) {
-          Label("Mute Me", systemImage: settings.muteMe ? "mic.slash.fill" : "mic")
+      // During a call Mute Me is in the strip above the transcript.
+      if !transcriber.active {
+        ToolbarItem(placement: .automatic) {
+          Toggle(isOn: $settings.muteMe) {
+            Label("Mute Me", systemImage: settings.muteMe ? "mic.slash.fill" : "mic")
+          }
+          .help(settings.muteMe ? "Your side will not be transcribed" : "Do not transcribe your side")
         }
-        .help(settings.muteMe ? "Your side is not being transcribed" : "Stop transcribing your side")
       }
       ToolbarItem(placement: .automatic) {
         LanguagePicker(settings: settings, disabled: transcriber.state != .idle)

@@ -119,6 +119,18 @@ transcript text). The full path matters in zsh, where `log` is a shell builtin:
 The app's own use of the microphone must not keep it running: 1.4 passing
 proves that, because the app is itself capturing when the helper lets go.
 
+## 2. The transcript window
+
+| # | Step | Expected |
+|---|---|---|
+| 2.a | Start a transcript with the window open and play speech (`say "…"`, twice, a few seconds apart). | One reading column: **Others** and the time in the margin, the words beside it. Words appear grey while spoken and turn solid; sentences close together join one paragraph. |
+| 2.b | Speak as well. | Your paragraph is labelled **Me** in the accent colour with a bar beside it. |
+| 2.c | Let the transcript grow past the window, then scroll up. | The text stays where you are while new words arrive, and **Jump to latest** appears. Pressing it returns to the end and following resumes. |
+| 2.d | Press ⌘F and type a word that was said. | Matches are highlighted, the count is shown, Return goes to the next one, Esc closes the bar. |
+| 2.e | Press the compact-view button in the strip (or **Show Compact View** in the menu). | A small window appears above all apps with the time and the last lines. Its Mute Me and Stop work; its arrows button opens the full window and closes it. Clicking it does not take the keyboard from the app you were in. |
+
+2.e can be opened without clicking: `open "$APP" --args -showCompact YES -showMain YES`.
+
 ## 3. No audio is written to disk
 
 Static checks:
@@ -256,6 +268,23 @@ rm -f /tmp/helper-count; MOCK_TOKEN=test-token-2 python3 Tests/mock-model-server
 | 7.l | Delete `run-from-path.sh` from the scripts folder and repeat 7.j. | "… the helper that runs programs from your PATH is not installed. Run ./install.sh again…" |
 
 Delete `mock-helper.sh` from the scripts folder afterwards.
+
+### Summaries
+
+The mock server answers a summary request with one point and one task per
+part it was asked for.
+
+| # | Step | Expected |
+|---|---|---|
+| 7.m | With the mock server running and the connection from 7.c, pick a stored call, open its **Summary** tab and press **Summarize**. | The server prints `summary asked with parts: ['Overview', 'Decisions', …]` matching the profile. The tab shows each part with a timed point and a task marked **Me**. A file `<call name>.summary.md` is beside the transcript. |
+| 7.n | Click the time in front of a point. | The view switches to the transcript, at the line spoken then. |
+| 7.o | Tick a task, pick another call, come back. | The task is still ticked; the file has `- [x]`. |
+| 7.p | In **Settings › Profiles** add a part "Risks" to the profile, then **Summarize Again**. | The server prints the new list of parts; the tab shows a Risks part. |
+| 7.q | Rename the call, then move it to the Trash. | The summary file is renamed with it, then both files are in the Trash. The call list never shows a summary file as a call. |
+| 7.r | Turn on **Summarize when the call ends** and repeat 1.d. | The log shows `summary: asking the model` then `summary: saved`. With automatic naming on as well, `naming: call renamed` comes first and the summary file has the new name. |
+| 7.s | Clear the Base URL. | Calls without a summary have no Summary tab; no connection is made (7.a). |
+
+7.r without clicking: `open "$APP" --args -startNow YES -endOfCall stop -modelBaseURL http://127.0.0.1:8765/v1 -modelID mock-a -autoName YES -autoSummarize YES`, then `say` a sentence and run `swift Tests/hold-mic.swift 4`.
 
 7.c without clicking: `open "$APP" --args -startNow YES -endOfCall stop -modelBaseURL http://127.0.0.1:8765/v1 -modelID mock-a -autoName YES`, then `say` a sentence and run `swift Tests/hold-mic.swift 4`.
 

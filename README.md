@@ -15,20 +15,26 @@ A macOS menu-bar app that transcribes your calls live, entirely on your Mac.
   included.
 - **Apple's on-device speech recognition** (`SpeechAnalyzer` with
   `SpeechTranscriber`). English by default; the language is a setting.
-- **Live transcript window** that shows the text as it is spoken: others on
-  the left, you on the right, with a level meter per channel.
-- **Library of past calls** in the same window. Pick one to read it, rename
-  it, copy it as plain text, show it in Finder or move it to the Trash.
+- **Live transcript window** that shows the text as it is spoken, as one
+  reading column: who spoke and when in the margin, the words beside it,
+  words still being recognised in grey. With find, and a level meter per
+  channel.
+- **Compact view**: a small window that stays above the call app and shows
+  only the last few lines.
+- **Library of past calls** in the same window. Pick one to read it, search
+  it, rename it, copy it as plain text, show it in Finder or move it to the
+  Trash.
 - **One Markdown file per call**, in a folder you choose, named by date and
   time (`2026-12-17_14-03-22.md`). Text only.
 - **Local and free.** No analytics, no accounts, no third-party dependencies.
   Audio never leaves the Mac. As installed, the app makes no network
   connection at all.
-- **Optional: let a model name your calls.** Point the app at a server that
-  speaks the OpenAI Chat Completions protocol (Unsloth, LM Studio, Ollama,
-  vLLM…) and a call can be renamed from its transcript, automatically or on a
-  click. That is the only thing that uses the network, and only once you set
-  it up.
+- **Optional: let a model name and summarize your calls.** Point the app at
+  a server that speaks the OpenAI Chat Completions protocol (Unsloth, LM
+  Studio, Ollama, vLLM…) and a call can be renamed from its transcript, and
+  summarized into parts you define (decisions, actions, insights…),
+  automatically or on a click. That is the only thing that uses the network,
+  and only once you set it up.
 
 ```markdown
 # Call 2026-12-17 14:03
@@ -164,7 +170,17 @@ appears in transcripts, the system-audio permission is the one that is missing.
    the date and time at the front of the file name
    (`2026-12-17_14-03-22 Weekly sync.md`).
 
-**Mute Me**, in the menu and the window's toolbar, stops transcribing your
+During a call the window follows the newest words. Scroll up to read back
+and it stays where you are; **Jump to latest** returns. The magnifying glass
+(⌘F) searches the transcript, live or stored. Lines one person says in a row
+are shown as one paragraph; the file still has one line per sentence.
+
+**Show Compact View**, in the menu and in the strip above the live
+transcript, opens a small window with the last few lines, Mute Me and Stop.
+It stays above other apps, full-screen ones included, does not take the
+keyboard from the call, and remembers where you put it.
+
+**Mute Me**, in the menu and the window, stops transcribing your
 side. The microphone is released completely and only **Others** is written. It
 can be switched during a call and is remembered.
 
@@ -299,6 +315,41 @@ Things worth knowing:
   the echo is during the first seconds of the call. If the speakers are turned
   up so far that the echo is as loud as your voice, words you speak *over*
   someone else can still be lost. With headphones there is no such limit.
+
+### Summaries (optional)
+
+With a model connection set, every stored call has a **Summary** tab beside
+its transcript. **Summarize** sends the transcript to the model and shows the
+answer in parts: for example Overview, Decisions, Actions, Insights and Open
+questions.
+
+- A time in front of a point is a link to that moment in the transcript.
+- Actions have a tick box and say whose they are, **Me** or **Others**. The
+  app cannot tell the other people apart, so neither can the summary.
+- **Summarize Again** replaces the summary, with the same profile or another.
+
+Which parts a summary has is a **profile**. **Settings… › Profiles** comes
+with four (Team meeting, Customer call, 1:1, Interview); change them or add
+your own:
+
+| Field | What it does |
+|---|---|
+| **Name** | What the profile is called in the Summary tab. |
+| **Use unless I pick another** | Makes it the profile used first, and for automatic summaries. |
+| **Parts, in order** | The headings of the summary. Add, remove and reorder them. |
+| **Instructions for the model** | Optional. How to write: length, what to note exactly, what to leave out. |
+| **Summary language** | Empty means the language of the call. |
+| **Summarize when the call ends** | Summarizes each finished call with the profile in use. Off by default. |
+
+A summary is stored beside the transcript as a second Markdown file with the
+same name (`2026-12-17_14-03-22 Weekly sync.summary.md`). It moves with the
+transcript when the call is renamed and goes to the Trash with it.
+
+What is sent is the same as for naming: the transcript text with its times
+(the beginning and end of very long calls) and the profile's parts and
+instructions, to the server you entered, when a summary is asked for. A
+summary is written by a model and can be wrong or leave things out; the
+transcript is the record.
 
 ## How it works
 
