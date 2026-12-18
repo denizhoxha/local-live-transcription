@@ -150,9 +150,10 @@ appears in transcripts, the system-audio permission is the one that is missing.
    call app releases the microphone, is the **When the call ends** setting:
 
    - **Ask me** (the default) shows a small window with **Stop Transcription**
-     and **Keep Transcribing**, and a three-second countdown. With no answer
+     and **Keep Transcribing**, and a countdown. With no answer
      in that time the transcript is stopped; press **Keep Transcribing** to
-     carry on. The question goes away by itself if the call comes back.
+     carry on. The countdown is three seconds unless you change **Wait for
+     an answer** in Settings (1 to 60 seconds). The question goes away by itself if the call comes back.
    - **Stop automatically** closes the transcript.
 
    This applies however the transcript was started. If you start one when no

@@ -55,9 +55,14 @@ struct SettingsView: View {
         Picker("When the call ends", selection: $settings.endOfCall) {
           ForEach(AppSettings.EndOfCall.allCases) { Text($0.label).tag($0) }
         }
+        if settings.endOfCall == .ask {
+          Stepper(value: $settings.endOfCallGrace, in: AppSettings.graceRange) {
+            LabeledContent("Wait for an answer", value: settings.endOfCallGrace == 1 ? "1 second" : "\(settings.endOfCallGrace) seconds")
+          }
+        }
         Text(settings.endOfCall == .stop
              ? "The transcript is closed when the call app releases the microphone."
-             : "A small window asks whether to stop. With no answer within \(AppSettings.endOfCallGrace) seconds the transcript is stopped; Keep Transcribing carries on.")
+             : "A small window asks whether to stop. With no answer in that time the transcript is stopped; Keep Transcribing carries on.")
           .font(.caption).foregroundStyle(.tertiary)
       }
 

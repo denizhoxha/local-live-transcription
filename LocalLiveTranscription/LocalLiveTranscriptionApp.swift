@@ -146,7 +146,7 @@ final class AppModel: ObservableObject {
     case .ask:
       log.notice("call ended: asking whether to stop")
       manual = true               // keep going while the question is up
-      prompt.show(CallPrompt.stop, answerYesAfter: AppSettings.endOfCallGrace,
+      prompt.show(CallPrompt.stop, answerYesAfter: settings.endOfCallGrace,
         onYes: { [weak self] in self?.stopTranscribing() },
         onNo: { [weak self] in self?.log.notice("the user chose to keep transcribing") },
         onTimeout: { [weak self] in

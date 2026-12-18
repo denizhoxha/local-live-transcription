@@ -118,7 +118,11 @@ final class AppSettings: ObservableObject {
   }
 
   /// Seconds the "stop?" question waits before it stops by itself.
-  static let endOfCallGrace = 3
+  static let graceRange = 1...60
+  static let defaultGrace = 3
+  @Published var endOfCallGrace: Int {
+    didSet { UserDefaults.standard.set(endOfCallGrace, forKey: Keys.endOfCallGrace) }
+  }
 
   enum EndOfCall: String, CaseIterable, Identifiable {
     case ask, stop
@@ -146,6 +150,7 @@ final class AppSettings: ObservableObject {
     static let startOfCall = "startOfCall"
     static let autoStart = "autoStart"   // the on/off setting this replaced
     static let endOfCall = "endOfCall"
+    static let endOfCallGrace = "endOfCallGrace"
     static let secondCall = "secondCall"
     static let folderBookmark = "outputFolderBookmark"
   }
@@ -159,6 +164,9 @@ final class AppSettings: ObservableObject {
     startOfCall = UserDefaults.standard.string(forKey: Keys.startOfCall).flatMap(StartOfCall.init)
       ?? (UserDefaults.standard.bool(forKey: Keys.autoStart) ? .automatic : .ask)
     endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .ask
+    let grace = UserDefaults.standard.object(forKey: Keys.endOfCallGrace) == nil
+      ? AppSettings.defaultGrace : UserDefaults.standard.integer(forKey: Keys.endOfCallGrace)
+    endOfCallGrace = min(max(grace, AppSettings.graceRange.lowerBound), AppSettings.graceRange.upperBound)
     secondCall = UserDefaults.standard.string(forKey: Keys.secondCall).flatMap(SecondCall.init) ?? .ask
     modelBaseURL = UserDefaults.standard.string(forKey: Keys.modelBaseURL) ?? ""
     modelID = UserDefaults.standard.string(forKey: Keys.modelID) ?? ""
