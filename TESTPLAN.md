@@ -61,7 +61,7 @@ that says which microphone was used and where the audio went (numbers only):
 | 1.c | Choose **Stop Transcription**. | The log shows `stopping` then `stopped: …`; the file is closed; the icon goes back to outlined. |
 
 | 1.d | **When the call ends** set to *Stop automatically*. Start by hand, then run `swift Tests/hold-mic.swift 10`. | About 3 s after the helper prints `released`, the log shows `call ended: stopping automatically` and the file is closed. |
-| 1.e | Set it to *Ask me* (the default) and repeat 1.d. | The log shows `call ended: asking whether to stop`, a small window appears, and the transcript keeps running. **Stop Transcription** closes the file; **Keep Transcribing** leaves it running. Running the helper again before answering makes the window go away. |
+| 1.e | Set it to *Ask me* (the default) and repeat 1.d. | The log shows `call ended: asking whether to stop` and a small window appears with a three-second countdown. Left alone, the log shows `no answer: stopping` and the file is closed. **Stop Transcription** closes it at once; **Keep Transcribing** leaves the transcript running. Running the helper again within the three seconds makes the window go away and the transcript continues. |
 
 1.b can also be run without clicking (add `-endOfCall stop` for 1.d): `open "$APP" --args -startNow YES`.
 

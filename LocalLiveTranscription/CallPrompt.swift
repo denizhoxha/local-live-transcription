@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// A question about the call: "start transcribing?" when one begins, "stop?"
@@ -27,16 +28,23 @@ final class CallPrompt {
 
   private var panel: NSPanel?
   private var delegate: CloseHandler?
+  private var countdown: Task<Void, Never>?
 
   var showing: Bool { panel != nil }
 
-  func show(_ question: Question, onYes: @escaping () -> Void, onNo: @escaping () -> Void) {
+  /// - Parameter answerYesAfter: with a number of seconds, the question
+  ///   answers itself "yes" when that time passes without a click, and shows
+  ///   the countdown. `onTimeout` is then called instead of `onYes`.
+  func show(_ question: Question, answerYesAfter seconds: Int? = nil,
+            onYes: @escaping () -> Void, onNo: @escaping () -> Void,
+            onTimeout: (() -> Void)? = nil) {
     guard panel == nil else { return }
     let content = VStack(alignment: .leading, spacing: 10) {
       Text(question.title).font(.headline)
       Text(question.message)
         .font(.callout).foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
+      if let seconds { Countdown(seconds: seconds, action: question.yes) }
       HStack {
         Spacer()
         Button(question.no) { [weak self] in self?.close(); onNo() }
@@ -55,16 +63,29 @@ final class CallPrompt {
     panel.hidesOnDeactivate = false
     panel.isReleasedWhenClosed = false
     // Closing it with the red button is the same answer as the "no" button.
-    let delegate = CloseHandler { [weak self] in self?.panel = nil; self?.delegate = nil; onNo() }
+    let delegate = CloseHandler { [weak self] in
+      self?.countdown?.cancel(); self?.countdown = nil
+      self?.panel = nil; self?.delegate = nil; onNo()
+    }
     panel.delegate = delegate
     self.delegate = delegate
     panel.center()
     panel.orderFrontRegardless()
     self.panel = panel
+
+    if let seconds {
+      countdown = Task { [weak self] in
+        try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
+        guard !Task.isCancelled, let self, self.panel === panel else { return }
+        self.close()
+        (onTimeout ?? onYes)()
+      }
+    }
   }
 
   /// Withdraws the question without it counting as an answer.
   func close() {
+    countdown?.cancel(); countdown = nil
     guard let panel else { return }
     panel.delegate = nil
     self.panel = nil
@@ -76,5 +97,29 @@ final class CallPrompt {
     let onClose: () -> Void
     init(_ onClose: @escaping () -> Void) { self.onClose = onClose }
     func windowWillClose(_ notification: Notification) { onClose() }
+  }
+}
+
+/// "Stop Transcription in 3 s": counts down under the question so it is
+/// clear the window will act by itself.
+private struct Countdown: View {
+  let seconds: Int
+  let action: String
+  @State private var left: Int
+
+  init(seconds: Int, action: String) {
+    self.seconds = seconds; self.action = action
+    _left = State(initialValue: seconds)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      ProgressView(value: Double(seconds - left), total: Double(max(1, seconds)))
+      Text("\(action) in \(left) s unless you answer.")
+        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+    }
+    .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+      if left > 0 { left -= 1 }
+    }
   }
 }

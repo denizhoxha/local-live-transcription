@@ -52,7 +52,7 @@ struct SettingsView: View {
         }
         Text(settings.endOfCall == .stop
              ? "The transcript is closed when the call app releases the microphone."
-             : "A small window asks whether to stop. The transcript keeps running until you answer.")
+             : "A small window asks whether to stop. With no answer within \(AppSettings.endOfCallGrace) seconds the transcript is stopped; Keep Transcribing carries on.")
           .font(.caption).foregroundStyle(.tertiary)
       }
 

@@ -99,6 +99,9 @@ final class AppSettings: ObservableObject {
 
   /// What to do when the call ends, that is, when the other app releases the
   /// microphone while a transcript is running.
+  /// Seconds the "stop?" question waits before it stops by itself.
+  static let endOfCallGrace = 3
+
   enum EndOfCall: String, CaseIterable, Identifiable {
     case ask, stop
     var id: String { rawValue }
