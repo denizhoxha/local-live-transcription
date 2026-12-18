@@ -74,6 +74,20 @@ that says which microphone was used and where the audio went (numbers only):
 | 1.h | Repeat 1.f and press **Not Now**. | Nothing starts, and the window does not come back during that call. It appears again on the next call. |
 | 1.i | Repeat 1.f and answer nothing. | About 3 s after the helper prints `released`, the window goes away by itself. |
 
+### A second call during a call
+
+`swift Tests/hold-mic.swift N` twice, in two terminals, stands in for two
+call apps.
+
+| # | Step | Expected |
+|---|---|---|
+| 1.j | Start a transcript, run the helper for 20 s, and a few seconds later a second helper for 8 s. | When the second one starts the log shows `second app on the microphone (…): asking` and a small window offers **New Transcript** and **Keep in This One**. The first helper starting did not ask. |
+| 1.k | Press **New Transcript**. | The log shows `closing this transcript to start a new one`, `stopped: … <file>.md`, then `starting` and `transcribing` within a moment. Speech after that lands in a second file. |
+| 1.l | Repeat 1.j and press **Keep in This One**. | Nothing changes; one file. |
+| 1.m | Set **When a second app starts a call** to *Start a new transcript* and repeat 1.j. | The split of 1.k happens without a question. With *Keep one transcript* the log only notes the second app. |
+
+1.m without clicking: add `-secondCall newTranscript` (or `keep`) to the `open … --args` line.
+
 ### Automatically
 
 Set **When a call starts** to *Start automatically* first (or launch with

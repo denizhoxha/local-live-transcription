@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import Foundation
 
@@ -17,6 +18,15 @@ final class MicMonitor: ObservableObject {
   /// True while another process is capturing audio input.
   @Published private(set) var inUse = false
   var onChange: ((Bool) -> Void)?
+
+  /// Called with an app's name when it starts capturing while another app
+  /// already is: a second call during a call. An app that lets go for a
+  /// moment and comes back (switching microphones) does not count.
+  var onJoin: ((String) -> Void)?
+  /// How many separate apps are capturing right now.
+  private(set) var appCount = 0
+  private var lastSeen: [String: Date] = [:]
+  private let rejoinGrace: TimeInterval = 10
 
   /// How long the microphone must stay free before a call counts as over.
   /// Call apps let go of the device for a moment when they switch microphones.
@@ -68,7 +78,15 @@ final class MicMonitor: ObservableObject {
   }
 
   private func check() {
-    let busy = MicMonitor.anotherProcessIsCapturing()
+    let apps = MicMonitor.capturingApps()
+    let now = Date()
+    let arrived = apps.filter { key, _ in lastSeen[key].map { now.timeIntervalSince($0) > rejoinGrace } ?? true }
+    let alreadyThere = apps.count - arrived.count
+    for key in apps.keys { lastSeen[key] = now }
+    lastSeen = lastSeen.filter { now.timeIntervalSince($0.value) <= 60 }
+    appCount = apps.count
+    let busy = !apps.isEmpty
+    if busy, alreadyThere > 0, let newcomer = arrived.values.sorted().first { onJoin?(newcomer) }
     if busy {
       freeSince = nil
       set(true)
@@ -85,14 +103,37 @@ final class MicMonitor: ObservableObject {
     onChange?(value)
   }
 
+  /// The apps, other than this one, that are running audio input: a key
+  /// that is the same for an app and its helper processes, and a name to
+  /// show. A call app often captures from a helper ("… Helper (Renderer)"),
+  /// so processes are grouped by bundle identifier up to ".helper".
+  static func capturingApps() -> [String: String] {
+    var apps: [String: String] = [:]
+    for (pid, bundle) in capturingProcesses() {
+      var id = bundle
+      if let helper = id.range(of: ".helper", options: .caseInsensitive) { id = String(id[..<helper.lowerBound]) }
+      if id.isEmpty {
+        apps["pid:\(pid)"] = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "Another app"
+      } else if apps[id.lowercased()] == nil {
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+        apps[id.lowercased()] = url.map { FileManager.default.displayName(atPath: $0.path) }
+          ?? NSRunningApplication(processIdentifier: pid)?.localizedName ?? id
+      }
+    }
+    return apps
+  }
+
   /// Whether any process other than this one is running audio input.
-  static func anotherProcessIsCapturing() -> Bool {
+  static func anotherProcessIsCapturing() -> Bool { !capturingProcesses().isEmpty }
+
+  private static func capturingProcesses() -> [(pid: pid_t, bundle: String)] {
+    var found: [(pid: pid_t, bundle: String)] = []
     var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
       mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
     var size: UInt32 = 0
-    guard AudioObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr, size > 0 else { return false }
+    guard AudioObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr, size > 0 else { return found }
     var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-    guard AudioObjectGetPropertyData(system, &addr, 0, nil, &size, &objects) == noErr else { return false }
+    guard AudioObjectGetPropertyData(system, &addr, 0, nil, &size, &objects) == noErr else { return found }
 
     let me = getpid()
     for object in objects {
@@ -101,8 +142,11 @@ final class MicMonitor: ObservableObject {
             running != 0 else { continue }
       var pid: pid_t = 0
       guard Audio.property(object, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, &pid) else { continue }
-      if pid != me { return true }
+      guard pid != me else { continue }
+      var bundle = "" as CFString
+      let known = Audio.property(object, kAudioProcessPropertyBundleID, kAudioObjectPropertyScopeGlobal, &bundle)
+      found.append((pid, known ? bundle as String : ""))
     }
-    return false
+    return found
   }
 }

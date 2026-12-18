@@ -47,6 +47,11 @@ struct SettingsView: View {
         }
         Text(startHelp)
           .font(.caption).foregroundStyle(.tertiary)
+        Picker("When a second app starts a call", selection: $settings.secondCall) {
+          ForEach(AppSettings.SecondCall.allCases) { Text($0.label).tag($0) }
+        }
+        Text("During a transcript, another app opening the microphone usually means a second call. A second call inside the same app cannot be told apart.")
+          .font(.caption).foregroundStyle(.tertiary)
         Picker("When the call ends", selection: $settings.endOfCall) {
           ForEach(AppSettings.EndOfCall.allCases) { Text($0.label).tag($0) }
         }

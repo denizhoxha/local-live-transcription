@@ -31,6 +31,9 @@ final class AppModel: ObservableObject {
   private var callSeen = false
   private let prompt = CallPrompt()        // "stop?" when a call ends
   private let startPrompt = CallPrompt()   // "start?" when a call begins
+  private let joinPrompt = CallPrompt()    // "new transcript?" when a second app joins
+  /// Close the running transcript and open a new one straight away.
+  private var splitting = false
 
   private var reconciling = false
   private var links: Set<AnyCancellable> = []
@@ -51,10 +54,12 @@ final class AppModel: ObservableObject {
       } else {
         self.skipThisCall = false
         self.startPrompt.close()     // the call is gone; so is the question
+        self.joinPrompt.close()
         if self.transcriber.active, self.callSeen { self.callEnded() }
       }
       self.reconcile()
     }
+    monitor.onJoin = { [weak self] name in self?.secondAppJoined(name) }
     settings.$muteMe.sink { [weak self] muted in self?.transcriber.muteMe = muted }.store(in: &links)
     settings.$microphoneUID.sink { [weak self] uid in self?.transcriber.preferredMicrophone = uid }.store(in: &links)
     settings.$minimumLoudness.sink { [weak self] level in
@@ -94,6 +99,41 @@ final class AppModel: ObservableObject {
         self?.log.notice("the user chose not to transcribe this call")
         self?.skipThisCall = true
       })
+  }
+
+  /// A second app began using the microphone during a transcript: most
+  /// likely another call on top of the first.
+  private func secondAppJoined(_ name: String) {
+    guard transcriber.state == .active, !splitting else { return }
+    switch settings.secondCall {
+    case .keep:
+      log.notice("second app on the microphone (\(name, privacy: .public)): keeping one transcript")
+    case .newTranscript:
+      log.notice("second app on the microphone (\(name, privacy: .public)): starting a new transcript")
+      split()
+    case .ask:
+      guard !joinPrompt.showing else { return }
+      log.notice("second app on the microphone (\(name, privacy: .public)): asking")
+      joinPrompt.show(
+        CallPrompt.Question(
+          title: "Another call seems to have started",
+          message: "\(name) is now using the microphone as well. Start a new transcript for it?",
+          yes: "New Transcript", no: "Keep in This One"),
+        onYes: { [weak self] in
+          self?.log.notice("the user chose a new transcript")
+          self?.split()
+        },
+        onNo: { [weak self] in self?.log.notice("the user chose to keep one transcript") })
+    }
+  }
+
+  /// Ends the running transcript's file and starts the next one at once.
+  private func split() {
+    guard transcriber.state == .active else { return }
+    splitting = true
+    manual = true                 // the new one must start whatever the mode
+    prompt.close()
+    reconcile()
   }
 
   /// The other app released the microphone while a transcript was running.
@@ -156,11 +196,13 @@ final class AppModel: ObservableObject {
           }
           callSeen = monitor.inUse
           log.notice("transcribing")
-        } else if !wanted, transcriber.state == .active {
-          log.notice("stopping")
+        } else if !wanted || splitting, transcriber.state == .active {
+          log.notice("\(self.splitting ? "closing this transcript to start a new one" : "stopping", privacy: .public)")
           await transcriber.stop()
+          splitting = false
           callSeen = false
           prompt.close()
+          joinPrompt.close()
           let me = transcriber.lines.filter { $0.speaker == .me }.count
           let others = transcriber.lines.count - me
           let file = transcriber.lastFile?.lastPathComponent ?? "no file (nothing was said)"

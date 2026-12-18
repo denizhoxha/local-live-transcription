@@ -131,6 +131,15 @@ appears in transcripts, the system-audio permission is the one that is missing.
 
    Start and Stop work by hand in every case.
 
+   If a second app starts a call while a transcript is running (you are
+   in one meeting and answer a call in another app), a small window asks
+   **New Transcript** or **Keep in This One**. A new transcript closes the
+   running file and starts the next one straight away. The **When a second
+   app starts a call** setting can also do either without asking. Limits: a
+   second call inside the same app looks no different to the app, a call
+   that is only ringing has not opened the microphone yet, and while two
+   calls overlap their sound is mixed together as **Others**.
+
    To have the app in the menu bar after every restart, turn on **Open at
    login** in Settings. macOS lists it under System Settings › General ›
    Login Items, where it can be switched off too.

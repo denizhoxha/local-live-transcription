@@ -99,6 +99,24 @@ final class AppSettings: ObservableObject {
 
   /// What to do when the call ends, that is, when the other app releases the
   /// microphone while a transcript is running.
+  /// What to do when a second app starts using the microphone while a
+  /// transcript is running: another call on top of the first.
+  enum SecondCall: String, CaseIterable, Identifiable {
+    case ask, newTranscript, keep
+    var id: String { rawValue }
+    var label: String {
+      switch self {
+      case .ask: return "Ask me"
+      case .newTranscript: return "Start a new transcript"
+      case .keep: return "Keep one transcript"
+      }
+    }
+  }
+
+  @Published var secondCall: SecondCall {
+    didSet { UserDefaults.standard.set(secondCall.rawValue, forKey: Keys.secondCall) }
+  }
+
   /// Seconds the "stop?" question waits before it stops by itself.
   static let endOfCallGrace = 3
 
@@ -128,6 +146,7 @@ final class AppSettings: ObservableObject {
     static let startOfCall = "startOfCall"
     static let autoStart = "autoStart"   // the on/off setting this replaced
     static let endOfCall = "endOfCall"
+    static let secondCall = "secondCall"
     static let folderBookmark = "outputFolderBookmark"
   }
 
@@ -140,6 +159,7 @@ final class AppSettings: ObservableObject {
     startOfCall = UserDefaults.standard.string(forKey: Keys.startOfCall).flatMap(StartOfCall.init)
       ?? (UserDefaults.standard.bool(forKey: Keys.autoStart) ? .automatic : .ask)
     endOfCall = UserDefaults.standard.string(forKey: Keys.endOfCall).flatMap(EndOfCall.init) ?? .ask
+    secondCall = UserDefaults.standard.string(forKey: Keys.secondCall).flatMap(SecondCall.init) ?? .ask
     modelBaseURL = UserDefaults.standard.string(forKey: Keys.modelBaseURL) ?? ""
     modelID = UserDefaults.standard.string(forKey: Keys.modelID) ?? ""
     modelKeyHelper = UserDefaults.standard.string(forKey: Keys.modelKeyHelper) ?? ""
