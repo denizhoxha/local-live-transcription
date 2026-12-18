@@ -26,5 +26,12 @@ ditto "$BUILT" "$DEST/$NAME.app"
 # One copy on the Mac: a second one confuses login items and permissions.
 rm -rf "$BUILT"
 
+# The key helper's broker. A sandboxed app may run outside programs only
+# through a script in this folder, and it cannot put one there itself.
+SCRIPTS="$HOME/Library/Application Scripts/io.github.denizhoxha.LocalLiveTranscription"
+mkdir -p "$SCRIPTS"
+cp Scripts/run-from-path.sh "$SCRIPTS/run-from-path.sh"
+chmod +x "$SCRIPTS/run-from-path.sh"
+
 open "$DEST/$NAME.app"
 echo "Installed: $DEST/$NAME.app"

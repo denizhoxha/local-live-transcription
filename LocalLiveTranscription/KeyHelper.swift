@@ -34,7 +34,7 @@ enum KeyHelper {
   static func scripts() -> [String] {
     guard let folder else { return [] }
     let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-    return names.filter { !$0.hasPrefix(".") }.sorted()
+    return names.filter { !$0.hasPrefix(".") && $0 != broker }.sorted()
   }
 
   /// Reads what the script printed. Anything besides a single token or the
@@ -80,23 +80,33 @@ enum KeyHelper {
     return words
   }
 
-  /// Runs the helper and returns what it printed, parsed. `command` is the
-  /// name of a script in the scripts folder, optionally followed by
-  /// arguments for it: `run-from-path.sh my-token-tool --json`.
+  /// The broker that runs a program found on the user's PATH. `install.sh`
+  /// puts it in the scripts folder.
+  static let broker = "run-from-path.sh"
+
+  /// Runs the helper and returns what it printed, parsed. `command` is a
+  /// program and its arguments, as typed in a terminal:
+  ///
+  /// - the name of a script in the scripts folder, which is run directly;
+  /// - otherwise any program on the PATH, or a full path, which is run
+  ///   through the broker.
   static func run(_ command: String) async throws -> Output {
     let parts = words(command)
-    let name = parts.first ?? ""
-    let arguments = Array(parts.dropFirst())
-    guard !name.isEmpty, !name.contains("/"), !name.hasPrefix("."), let folder else {
-      throw Failure("The key helper must be the name of a script in the app's scripts folder.")
+    guard let first = parts.first, let folder else { throw Failure("Enter the program that prints the key.") }
+    var name = first
+    var arguments = Array(parts.dropFirst())
+    let exists = { (file: String) in FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path) }
+    if first.contains("/") || first.hasPrefix(".") || !exists(first) {
+      guard exists(broker) else {
+        throw Failure("\(first) is not in the scripts folder, and the helper that runs programs from your PATH is not installed. Run ./install.sh again, or copy Scripts/\(broker) into the scripts folder.")
+      }
+      name = broker
+      arguments = parts
     }
     let url = folder.appendingPathComponent(name)
-    guard FileManager.default.fileExists(atPath: url.path) else {
-      throw Failure("There is no script named \(name) in the scripts folder.")
-    }
     let task: NSUserUnixTask
     do { task = try NSUserUnixTask(url: url) }
-    catch { throw Failure("\(name) cannot be run: \(error.localizedDescription)") }
+    catch { throw Failure("\(first) cannot be run: \(error.localizedDescription)") }
     let pipe = Pipe()
     task.standardOutput = pipe.fileHandleForWriting
 
@@ -106,7 +116,7 @@ enum KeyHelper {
           task.execute(withArguments: arguments.isEmpty ? nil : arguments) { error in
             try? pipe.fileHandleForWriting.close()
             if let error {
-              done.resume(throwing: Failure("\(name) failed: \(error.localizedDescription) Make sure it is executable (chmod +x) and exits with 0."))
+              done.resume(throwing: Failure("\(first) failed: \(error.localizedDescription) Make sure it is executable (chmod +x) and exits with 0."))
             } else {
               let data = (try? pipe.fileHandleForReading.readToEnd()) ?? Data()
               done.resume(returning: String(data: data, encoding: .utf8) ?? "")
@@ -116,7 +126,7 @@ enum KeyHelper {
       }
       group.addTask {
         try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-        throw Failure("\(name) did not finish within \(Int(timeout)) seconds.")
+        throw Failure("\(first) did not finish within \(Int(timeout)) seconds.")
       }
       defer { group.cancelAll() }
       return try await group.next() ?? ""

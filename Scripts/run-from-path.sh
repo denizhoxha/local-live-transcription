@@ -3,9 +3,10 @@
 #
 # A sandboxed app may only run scripts from its own scripts folder, and it
 # runs them with a bare PATH (/usr/bin:/bin:/usr/sbin:/sbin). Put this file
-# in that folder and it will look a program up the way your terminal does:
+# in that folder (install.sh does) and the app uses it to look a program up
+# the way your terminal does. In Settings you just name the program:
 #
-#   Key helper:  run-from-path.sh my-token-tool --json
+#   Key helper:  my-token-tool --json
 #
 # Whatever the program prints is the helper's output: the token alone, or
 # JSON such as {"token": "...", "base_url": "..."}.
@@ -28,9 +29,14 @@ user_path="$("$shell" -lic 'printf "\n%s\n" "$PATH"' 2>/dev/null </dev/null | ta
 PATH="${user_path:+$user_path:}$HOME/.local/bin:$HOME/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export PATH
 
+# A leading ~/ is not expanded for us; do it here.
+case "$1" in
+  "~/"*) first="$HOME/${1#\~/}"; shift; set -- "$first" "$@" ;;
+esac
+
 program="$1"
 if ! command -v "$program" >/dev/null 2>&1; then
-  echo "run-from-path.sh: '$program' was not found on the PATH" >&2
+  echo "'$program' was not found on your PATH." >&2
   exit 127
 fi
 

@@ -78,6 +78,8 @@ Things to know:
 - **Set up signing first** (step 2 under Build). With a team ID in
   `Local.xcconfig`, macOS keeps the permissions you granted across updates.
   Signed ad hoc, every update is a new app to macOS and it asks again.
+- **It also installs the key helper's broker**, `run-from-path.sh`, into the
+  app's scripts folder; see *Naming calls with a model*.
 - **Open at login** is tied to where the app lives. If you turned it on
   while running the app from somewhere else, switch it off and on again in
   Settings after installing.
@@ -217,14 +219,15 @@ Claude Code's helper does):
 echo '{"token": "'"$(vault kv get -field=api_key secret/llm)"'", "base_url": "https://llm.example.com/v1"}'
 ```
 
-To set it up:
+To set it up, enter the program in **Settings… › Model › Key helper** the
+way you would type it in Terminal, then press **Test Connection**:
 
-1. In **Settings… › Model**, press **Open Scripts Folder**. It opens
-   `~/Library/Application Scripts/io.github.denizhoxha.LocalLiveTranscription`.
-2. Put the script there and make it executable (`chmod +x get-key.sh`).
-3. Enter the script's name in **Key helper**, or pick it with **Choose**.
-   Arguments may follow the name; quotes keep a word together.
-4. Press **Test Connection**.
+```
+my-token-tool --json
+```
+
+It can be a program on your `PATH`, a full path (`~/bin/get-key.sh`), and it
+can take arguments; quotes keep an argument together.
 
 How it behaves:
 
@@ -238,36 +241,21 @@ How it behaves:
   anything besides the token or the JSON, no request is sent and the error
   is shown.
 
-##### Running a program that is on your PATH
+##### How the program gets run
 
-Scripts started by the app get a bare `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`),
-so a tool installed with Homebrew or in `~/.local/bin` is not found by name.
-`Scripts/run-from-path.sh` is a broker for that: it takes on the `PATH` of
-your login shell and runs the program you name. Install it once:
+The app is sandboxed, and macOS lets a sandboxed app run outside programs
+only through a script in one folder,
+`~/Library/Application Scripts/io.github.denizhoxha.LocalLiveTranscription`,
+which the app itself cannot write to. `./install.sh` puts a small broker
+there, `run-from-path.sh`. The broker takes on the `PATH` of your login shell
+(scripts started by an app otherwise get a bare one) and runs the program you
+named. If the program is not found, the error says so.
 
-```bash
-cp Scripts/run-from-path.sh ~/Library/Application\ Scripts/io.github.denizhoxha.LocalLiveTranscription/
-```
-
-Then name the program, with its arguments, after the broker in **Key
-helper**:
-
-```
-run-from-path.sh my-token-tool --json
-```
-
-What the program prints is the helper's output, by the same rules as above.
-If the program is not found, the error says so.
-
-Be aware of what the broker allows: with it installed, the Key helper field
-can run any program on your `PATH` with any arguments, with your user rights.
-Without it, the app can run only the scripts you put in the folder yourself.
-Remove the file from the folder to take that ability away again.
-
-Why that folder: the app is sandboxed, and macOS lets a sandboxed app run
-outside scripts from this one folder only. The app cannot write to it, so
-nothing gets there unless you put it there. Scripts in it run with your full
-user rights, not the app's restricted ones.
+Be aware of what this allows: with the broker installed, the Key helper
+field can run any program you can run, with any arguments and your user
+rights. Delete `run-from-path.sh` from that folder to take the ability away;
+the field then only runs scripts you place in the folder yourself
+(**Open Scripts Folder**), by file name.
 
 Everything the microphone hears is written as **Me**, including a voice in
 another room or a television next door. To keep those out, raise **Settings… ›
